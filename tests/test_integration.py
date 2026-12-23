@@ -140,6 +140,16 @@ async def test_end_to_end(respx_mock, monkeypatch):
         await asyncio.gather(*(reserve(tenant) for _ in range(24)))
         with pytest.raises(TimeoutError):
             await asyncio.wait_for(reserve(tenant), 0.1)
+        queue = await h.get(
+            "/api/ops/queue",
+            headers={"Authorization": "Bearer " + os.environ["OPS_TOKEN"]},
+        )
+        items = {item["id"]: item for item in queue.json()["items"]}
+        assert items[i]["outcome"] == "address" and items[i]["replied"]
+        assert items[i]["resolution_seconds"] >= 0
+        assert not items[k]["replied"] and not items[k]["uncertain"]
+        assert items[j]["status"] == "opted_out"
+        assert "secret" not in items[i]
         monkeypatch.setenv("ENABLE_EVAL_HOOKS", "false")
         assert (
             await h.post(prefix, json={"awb": "x", "tms_api_key": key})

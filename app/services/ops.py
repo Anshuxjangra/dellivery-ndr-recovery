@@ -11,7 +11,13 @@ async def queue() -> Row:
     async with engine.begin() as c:
         items = await rows(
             c,
-            "SELECT id,awb,status,language,brand,reason,outcome,updated FROM threads ORDER BY updated DESC",
+            """SELECT t.id,awb,status,language,brand,reason,outcome,updated,
+            extract(epoch FROM resolved-created)::float AS resolution_seconds,
+            EXISTS (SELECT 1 FROM timeline_events e WHERE e.conversation_id=t.id
+                    AND e.event='inbound_received') AS replied,
+            EXISTS (SELECT 1 FROM tms_write_ledger w WHERE w.conversation_id=t.id
+                    AND w.state='UNCERTAIN_NEEDS_RECONCILE') AS uncertain
+            FROM threads t ORDER BY uncertain DESC, updated DESC, t.id""",
         )
         metrics = (
             await rows(

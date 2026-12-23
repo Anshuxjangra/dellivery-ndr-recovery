@@ -52,7 +52,7 @@ async def update(
 ) -> None:
     await c.execute(
         text(
-            "UPDATE threads SET status=:s,pending=:p,updated=now(),outcome=:o,resolved=CASE WHEN :s='resolved' THEN now() ELSE resolved END WHERE id=:id"
+            "UPDATE threads SET status=:s,pending=:p,updated=now(),outcome=COALESCE(:o,outcome),resolved=CASE WHEN :s='resolved' THEN now() ELSE resolved END WHERE id=:id"
         ),
         {"id": id, "s": status, "p": seal(p) if p else None, "o": outcome},
     )
