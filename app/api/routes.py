@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from app.db.repo import Row
 from app.domain.errors import Failure
 from app.integrations.tms.client import TMS
-from app.services import ops, orchestrator
+from app.services import ops, orchestrator, review
 
 
 class Input(BaseModel):
@@ -88,6 +88,11 @@ async def take(id: str) -> None:
 @admin.post("/threads/{id}/messages")
 async def desk_reply(id: str, body: Message) -> None:
     await ops.send(id, body.text)
+
+
+@admin.post("/threads/{id}/verify")
+async def verify(id: str) -> dict[str, int]:
+    return await review.verify(id)
 
 
 router.include_router(admin)

@@ -74,3 +74,23 @@ def test_compare():
         {"address": {"line1": "12"}}, "address", {"line1": "12", "landmark": "Park"}
     )
     assert digest("A", {"x": 1, "y": 2}) == digest("A", {"y": 2, "x": 1})
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        {"next_attempt": {"slot": "afternoon", "date": "2026-12-24"}},
+        {"opted_out": True},
+        {"status": "RTO_CONFIRMED"},
+        {"status": "DELIVERED"},
+        {"awb": "wrong"},
+    ],
+)
+async def test_conflicting_dispatch_state_blocks_retry(client, respx_mock, state):
+    url = BASE + "shipments/D"
+    route = respx_mock.post(url + "/reattempt").respond(500)
+    respx_mock.get(url).respond(json=state)
+    assert not await client.write(
+        "D", "reattempt", {"date": "2026-12-24", "slot": "morning"}, "same", AsyncMock()
+    )
+    assert route.call_count == 1

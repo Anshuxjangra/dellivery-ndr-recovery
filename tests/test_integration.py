@@ -138,6 +138,35 @@ async def test_end_to_end(respx_mock, monkeypatch):
                 i=crash,
             )
             assert ledger == [{"state": "COMMITTED"}]
+        # A desk review can establish success later, but must never write again.
+        review_id, url = await start()
+        await send(review_id, "cancel it")
+        with monkeypatch.context() as m:
+            m.setattr(TMS, "write", AsyncMock(return_value=False))
+            await send(review_id, "yes")
+        verify_url = f"/api/ops/threads/{review_id}/verify"
+        assert (await h.post(verify_url)).status_code == 401
+        auth = {"Authorization": "Bearer " + os.environ["OPS_TOKEN"]}
+        awb = url.split("/")[-1]
+        reads = respx_mock.get(url).mock(
+            side_effect=[
+                httpx.Response(200, json={"awb": awb, "status": "NDR"}),
+                httpx.Response(200, json={"awb": awb, "status": "RTO_CONFIRMED"}),
+            ]
+        )
+        assert (await h.post(verify_url, headers=auth)).json() == {
+            "confirmed": 0,
+            "remaining": 1,
+        }
+        assert (await h.post(verify_url, headers=auth)).json() == {
+            "confirmed": 1,
+            "remaining": 0,
+        }
+        assert (await h.post(verify_url, headers=auth)).json() == {
+            "confirmed": 0,
+            "remaining": 0,
+        }
+        assert reads.call_count == 2
         # Only the first 24 callers should reserve the current window.
         tenant = secrets.token_hex()
         await asyncio.gather(*(reserve(tenant) for _ in range(24)))
@@ -148,6 +177,9 @@ async def test_end_to_end(respx_mock, monkeypatch):
             headers={"Authorization": "Bearer " + os.environ["OPS_TOKEN"]},
         )
         items = {item["id"]: item for item in queue.json()["items"]}
+        assert (
+            items[review_id]["outcome"] == "rto" and not items[review_id]["uncertain"]
+        )
         assert items[i]["outcome"] == "address" and items[i]["replied"]
         assert items[i]["status"] == "opted_out"
         assert items[i]["resolution_seconds"] >= 0

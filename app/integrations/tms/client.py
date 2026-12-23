@@ -107,17 +107,30 @@ class TMS:
                     s = await self.read(path)
                 except Failure:
                     return False
+                if s.get("awb", awb) != awb:
+                    await audit("tms_verification_mismatch")
+                    return False
                 if matches(s, a, d):
                     await audit("tms_reconciled")
                     return True
                 await audit("tms_verification_mismatch")
+                # A dispatcher may already have chosen a different slot or return.
+                if s.get("opted_out") or (
+                    a != "opt-out"
+                    and (
+                        s.get("status") in ("RTO_CONFIRMED", "DELIVERED")
+                        or (a == "reattempt" and s.get("next_attempt"))
+                    )
+                ):
+                    return False
             if i == 3:
                 return False
             await audit("tms_write_attempt")
             r = await self.request(path + "/" + a, d, idem)
             if r is not None and r.is_success:
                 try:
-                    if matches(r.json(), a, d):
+                    body = r.json()
+                    if body.get("awb", awb) == awb and matches(body, a, d):
                         return True
                 except (ValueError, AttributeError):
                     pass
