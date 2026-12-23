@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.db.repo import Row, engine, event, get, history, rows, update
+from app.domain.address import missing
 from app.domain.copy import opener, proposal, say
 from app.domain.errors import Failure
 from app.domain.identity import write_key
@@ -183,10 +184,10 @@ async def turn(id: str, raw: str) -> list[str]:
             if (await t.read("pincodes/" + d.data["pincode"])).get(
                 "serviceable"
             ) is not True:
-                d = Decision("details", dict(d.data, draft="address", pincode=""))
+                d = Decision("unserved", dict(d.data, draft="address", pincode=""))
         except Failure as e:
             d = (
-                Decision("details", dict(d.data, draft="address", pincode=""))
+                Decision("unserved", dict(d.data, draft="address", pincode=""))
                 if e.status in (400, 404, 422)
                 else Decision("human")
             )
@@ -205,6 +206,8 @@ async def respond(c: AsyncConnection, r: Row, d: Decision) -> list[str]:
         await update(c, id, "closed")
     else:
         await update(c, id, "active", d.data)
+    if k == "details":
+        k = missing(d.data)
     if k == "slot" and d.data:
         k = "ask_time" if "date" in d.data else "ask_day"
     msg = say("redirect" if k == "reset" else k, l)

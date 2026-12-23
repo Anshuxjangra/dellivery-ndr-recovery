@@ -48,6 +48,9 @@ async def test_end_to_end(respx_mock, monkeypatch):
 
         i, url = await start()
         assert await send(i, "Flat 2, Main Road, near park, pin 11000")
+        respx_mock.get(BASE + "pincodes/110099").respond(json={"serviceable": False})
+        rejected = await send(i, "110099")
+        assert "सेवा" in rejected[0]["text"]
         respx_mock.get(BASE + "pincodes/110001").respond(json={"serviceable": True})
         assert "110001" in (await send(i, "110001"))[0]["text"]
         route = respx_mock.post(url + "/address").respond(

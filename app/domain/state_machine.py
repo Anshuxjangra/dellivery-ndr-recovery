@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from .address import collect
 from .scheduling import allowed, window
 
 type Payload = dict[str, str]
@@ -97,38 +98,11 @@ def decide(raw: str, p: Payload, today: date) -> Decision:
         return Decision("payment-mode", {"mode": "prepaid"})
     if (
         has(
-            r"\b(?:flat|house|plot|apt)\s*#?\s*\d|address|pincode|pin code|landmark|near |पता|पिनकोड|முகவரி|பின்கோடு|\b\d{5,6}\b|ke paas|के पास|அருகில்"
+            r"\b(?:flat|house|plot|apt)\s*#?\s*\d|address|\bpin\b|pincode|pin code|landmark|near |पता|पिनकोड|முகவரி|பின்கோடு|\b\d{5,6}\b|ke paas|के पास|அருகில்"
         )
         or p.get("draft") == "address"
     ):
-        a = {k: v for k, v in p.items() if k in ("line1", "landmark", "pincode")}
-        pin = re.search(r"(?<!\d)\d{5,6}(?!\d)", t)
-        if pin:
-            a["pincode"] = pin[0]
-        s = re.sub(
-            r"(?i)^.*(?:missing tha\.|it is |full address:|address[: ]+is |galat hai\.|गलत है।|தவறு\.|address:)",
-            "",
-            raw,
-        ).strip()
-        s = re.sub(
-            r"(?i)(?:pin(?:\s*code)?|पिनकोड|பின்கோடு)?\s*[:\-]?\s*\b\d{5,6}\b.*", "", s
-        ).strip(" ,.")
-        parts = re.split(r"(?i)\b(?:near|landmark)\b\s*", s, maxsplit=1)
-        if len(parts) == 2:
-            parts[1] = re.sub(r"(?i)^(?:is\s+|:|-)\s*", "", parts[1])
-        if len(parts) == 1 and re.search("(?i)ke paas|के पास|அருகில்", s):
-            parts = re.split("(?i)ke paas|के पास|அருகில்", s)[0].rsplit(",", 1)
-        if len(parts) == 2:
-            a["landmark"] = parts[1].strip(" ,.")
-        if re.search(r"\d", parts[0]) and len(parts[0]) >= 4:
-            a["line1"] = parts[0].strip(" ,.")
-        if (
-            not a.get("line1")
-            or not a.get("landmark")
-            or not re.fullmatch("[1-9][0-9]{5}", a.get("pincode", ""))
-        ):
-            return Decision("details", dict(a, draft="address"))
-        return Decision("address", a)
+        return Decision(*collect(raw, p))
     if schedule:
         return Decision(*schedule)
     return Decision("redirect")
