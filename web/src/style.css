@@ -1,0 +1,295 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #162f37;
+  background: #f3f6f6;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1580px;
+  margin: auto;
+  padding: 0 3vw;
+}
+nav,
+header,
+form,
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+nav {
+  height: 74px;
+}
+strong {
+  font-size: 25px;
+  letter-spacing: -1.3px;
+}
+span {
+  color: #f45c37;
+}
+em,
+i {
+  font-style: normal;
+  color: #086856;
+  background: #e2f6ed;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+em {
+  margin-left: auto;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #dae2e4;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: white;
+  color: inherit;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  border: none;
+  font-weight: 600;
+  color: white;
+  background: #096a5c;
+}
+button:hover {
+  filter: brightness(0.93);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+a {
+  color: #096a5c;
+}
+nav button {
+  background: transparent;
+  color: #415862;
+}
+.metrics,
+.board,
+.split {
+  display: grid;
+  gap: 15px;
+}
+.metrics {
+  grid-template-columns: repeat(4, 1fr);
+}
+.metrics div,
+section,
+aside,
+.login {
+  background: white;
+  border: 1px solid #dce6e5;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.metrics div {
+  padding: 16px 22px;
+  color: #52696b;
+}
+.metrics b {
+  display: block;
+  color: #142f38;
+  font-size: 29px;
+  letter-spacing: -1px;
+}
+.filters {
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+.filters input {
+  flex: 1;
+}
+.board {
+  grid-template-columns: 26% 1fr;
+  height: calc(100dvh - 285px);
+  min-height: 450px;
+}
+.split {
+  grid-template-columns: minmax(0, 1fr) 29%;
+  min-height: 0;
+  min-width: 0;
+}
+section,
+aside {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+header {
+  padding: 16px 19px;
+  min-height: 76px;
+  border-bottom: 1px solid #e5ebec;
+}
+header > :first-child {
+  margin-right: auto;
+}
+header b {
+  font-size: 16px;
+}
+small {
+  display: block;
+  color: #607779;
+  font-size: 12px;
+}
+.queue > div,
+.stream,
+.track {
+  overflow: auto;
+  flex: 1;
+}
+.queue button {
+  border-radius: 0;
+  border-bottom: 1px solid #e9eeee;
+  text-align: left;
+  width: 100%;
+  background: white;
+  color: inherit;
+  padding: 14px 19px;
+  line-height: 1.8;
+}
+.queue .selected {
+  background: #e9f6f2;
+  box-shadow: inset 4px 0 #108575;
+}
+i {
+  float: right;
+}
+.stream {
+  padding: 20px;
+  background-color: #edf2ee;
+  background-image: radial-gradient(#dce6e2 1px, transparent 1px);
+  background-size: 15px 15px;
+}
+.bubble {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: white;
+  padding: 12px 15px;
+  margin-bottom: 12px;
+  border-radius: 2px 14px 14px;
+  width: fit-content;
+  max-width: 84%;
+  box-shadow: 0 1px 3px #19373214;
+}
+.bubble small {
+  text-align: right;
+  margin-top: 4px;
+}
+.own {
+  background: #d3f7db;
+  margin-left: auto;
+  border-radius: 14px 2px 14px 14px;
+}
+footer,
+form {
+  padding: 16px;
+  color: #56716e;
+}
+form input {
+  flex: 1;
+}
+.track {
+  padding: 22px;
+}
+.track div {
+  border-left: 1px solid #d2e2de;
+  padding: 0 0 22px 16px;
+  position: relative;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+.track div:before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  background: #148670;
+  border-radius: 50%;
+}
+.phone {
+  max-width: 540px;
+  margin: auto;
+}
+.phone .split {
+  height: 100dvh;
+  display: flex;
+}
+.phone section {
+  flex: 1;
+}
+.phone header {
+  background: #086254;
+  color: white;
+}
+.phone small:first-child,
+.phone header small {
+  color: #cdebe2;
+}
+.login {
+  margin: 18vh auto;
+  padding: 32px;
+  max-width: 440px;
+}
+.login form {
+  padding: 0;
+}
+p[role] {
+  color: #9e350d;
+  padding: 8px;
+}
+@media (max-width: 950px) {
+  .board,
+  .split {
+    display: block;
+    height: auto;
+  }
+  .queue {
+    height: 280px;
+  }
+  .conversation {
+    height: 65dvh;
+  }
+  aside,
+  .conversation {
+    margin-top: 12px;
+  }
+  .phone section {
+    height: auto;
+    margin: 0;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .metrics div {
+    padding: 10px;
+  }
+  .filters > * {
+    flex: 1 1 40%;
+  }
+  nav {
+    font-size: 0;
+    gap: 2px;
+  }
+  header {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .login {
+    margin: 10vh 10px;
+  }
+}

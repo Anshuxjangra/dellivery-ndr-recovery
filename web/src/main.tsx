@@ -1,0 +1,338 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import "./style.css";
+type Item = {
+  id: string;
+  awb: string;
+  brand: string;
+  reason: string;
+  status: string;
+  language: string;
+};
+type Entry = { event: string; at: string; body?: string };
+type Thread = { events: Entry[]; status: string };
+const chat = location.hash.startsWith("#chat/") ? location.hash.slice(6) : "";
+const human = (s: string) => s.toLowerCase().replaceAll("_", " ");
+const time = (s: string) =>
+  new Date(s).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+async function api(path: string, key: string, body?: object) {
+  const r = await fetch("/api/" + path, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(key ? { Authorization: "Bearer " + key } : {}),
+    },
+    method: body ? "POST" : "GET",
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(240000),
+  });
+  if (!r.ok)
+    throw Error(
+      r.status === 401
+        ? "Check your access token."
+        : "Unable to complete request. Check the timeline before retrying.",
+    );
+  return r.json();
+}
+function Conversation({
+  id,
+  token,
+  refresh,
+}: {
+  id: string;
+  token: string;
+  refresh?: () => void;
+}) {
+  const [data, set] = useState<Thread>({ events: [], status: "" }),
+    [value, input] = useState(""),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+  const path = chat ? "chat/" + id : "ops/threads/" + id;
+  async function load() {
+    try {
+      set(await api(path, token));
+      warn("");
+    } catch (e) {
+      warn(String(e));
+    }
+  }
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 4000);
+    return () => clearInterval(timer);
+  }, [id]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "nearest" });
+  }, [data.events.length]);
+  async function submit() {
+    wait(true);
+    try {
+      await api(
+        path + (chat ? "/messages" : "/takeover"),
+        token,
+        chat ? { text: value } : {},
+      );
+      input("");
+      await load();
+      refresh?.();
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  const open = ["waiting", "active", "confirming"].includes(data.status);
+  return (
+    <div className="split">
+      <section className="conversation">
+        <header>
+          <div>
+            <b>{chat ? "Dellivery" : "Conversation"}</b>
+            <small>{chat ? "Delivery support" : human(data.status)}</small>
+          </div>
+          {!chat && (
+            <>
+              <a href={"/#chat/" + id} target="_blank" rel="noreferrer">
+                Open chat ↗
+              </a>
+              <button disabled={!open || busy} onClick={submit}>
+                Take over
+              </button>
+            </>
+          )}
+        </header>
+        <div className="stream">
+          {data.events
+            .filter((e) =>
+              ["inbound_received", "outbound_sent"].includes(e.event),
+            )
+            .map((e, i) => (
+              <div
+                key={i}
+                className={
+                  "bubble " +
+                  ((e.event === "inbound_received") === !!chat ? "own" : "")
+                }
+              >
+                {e.body}
+                <small>{time(e.at)}</small>
+              </div>
+            ))}
+          <div ref={bottom} />
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {chat ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <input
+              aria-label="Message"
+              disabled={busy || data.status === "opted_out"}
+              value={value}
+              maxLength={1200}
+              onChange={(e) => input(e.target.value)}
+              placeholder={
+                data.status === "opted_out" ? "Opted out" : "Type a message"
+              }
+            />
+            <button disabled={busy || !value.trim()}>Send</button>
+          </form>
+        ) : (
+          <footer>
+            {data.status === "human"
+              ? "Desk owns this case · automated replies paused"
+              : open
+                ? "Automation active · takeover pauses replies"
+                : "Automation paused"}
+          </footer>
+        )}
+      </section>
+      {!chat && (
+        <aside>
+          <header>
+            <b>Timeline</b>
+          </header>
+          <div className="track">
+            {data.events.map((e, i) => (
+              <div key={i}>
+                <small>{time(e.at)}</small>
+                {human(e.event)}
+                {e.body &&
+                  !["inbound_received", "outbound_sent"].includes(e.event) && (
+                    <small>{e.body}</small>
+                  )}
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}
+const filters = ["status", "reason", "brand", "language"] as const;
+function Desk() {
+  const [token, auth] = useState(""),
+    [draft, edit] = useState(""),
+    [error, warn] = useState(""),
+    [list, set] = useState<Item[]>([]),
+    [metrics, stats] = useState<Record<string, number>>({}),
+    [selected, pick] = useState(""),
+    [q, search] = useState(""),
+    [f, filter] = useState<Record<string, string>>({});
+  async function load(key: string) {
+    try {
+      const d = await api("ops/queue", key);
+      set(d.items);
+      stats(d.metrics);
+      auth(key);
+      edit("");
+      warn("");
+    } catch (e) {
+      warn(String(e));
+    }
+  }
+  useEffect(() => {
+    if (token) {
+      const timer = setInterval(() => load(token), 8000);
+      return () => clearInterval(timer);
+    }
+  }, [token]);
+  if (!token)
+    return (
+      <main className="login">
+        <strong>
+          Dellivery<span>.</span>
+        </strong>
+        <h1>Recovery desk</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            load(draft);
+          }}
+        >
+          <input
+            type="password"
+            aria-label="Access token"
+            placeholder="Ops access token"
+            value={draft}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <button>Sign in</button>
+        </form>
+        {error}
+      </main>
+    );
+  const matches = list.filter(
+    (x) =>
+      filters.every((k) => !f[k] || f[k] === x[k]) &&
+      x.awb.toLowerCase().includes(q.toLowerCase()),
+  );
+  const current = matches.find((x) => x.id === selected) || matches[0];
+  return (
+    <main>
+      <nav>
+        <strong>
+          Dellivery<span>.</span>
+        </strong>{" "}
+        Recovery desk <em>● Live · 8s</em>
+        <button onClick={() => location.reload()}>Sign out</button>
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      <div className="metrics">
+        {[
+          "Contacted",
+          "Resolved",
+          "Rescued · provisional",
+          "Avg. resolution",
+        ].map((k, i) => (
+          <div key={k}>
+            {k}
+            <b>
+              {
+                [
+                  metrics.contacted?.toLocaleString(),
+                  metrics.resolved,
+                  metrics.rescued_pct + "%",
+                  Math.round(metrics.avg_time_to_resolve / 60) + " min",
+                ][i]
+              }
+            </b>
+          </div>
+        ))}
+      </div>
+      <div className="filters">
+        <input
+          placeholder="Search AWB"
+          aria-label="Search AWB"
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+        {filters.map((k) => (
+          <select
+            key={k}
+            aria-label={k}
+            onChange={(e) => filter({ ...f, [k]: e.target.value })}
+          >
+            <option value="">
+              All {k === "status" ? "statuses" : k + "s"}
+            </option>
+            {[...new Set(list.map((x) => x[k]))].sort().map((s) => (
+              <option key={s} value={s}>
+                {human(s)}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
+      <div className="board">
+        <section className="queue">
+          <header>
+            <b>Shipment queue</b>
+            <small>{matches.length}</small>
+          </header>
+          <div>
+            {matches.map((x) => (
+              <button
+                className={x === current ? "selected" : ""}
+                key={x.id}
+                onClick={() => pick(x.id)}
+              >
+                <small>
+                  {x.awb} · {x.language}
+                </small>
+                <b>{x.brand}</b>
+                <i>{human(x.status)}</i>
+                <small>{human(x.reason)}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+        {current ? (
+          <Conversation
+            key={current.id}
+            id={current.id}
+            token={token}
+            refresh={() => load(token)}
+          />
+        ) : (
+          <p>No matching shipments</p>
+        )}
+      </div>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  chat ? (
+    <div className="phone">
+      <Conversation id={chat} token="" />
+    </div>
+  ) : (
+    <Desk />
+  ),
+);
