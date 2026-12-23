@@ -74,3 +74,9 @@ The desk counts opened threads as contacted, acknowledged business actions inclu
 ## Pilot limits
 
 Keep this build on loopback. Before exposing real shipments, isolate evaluation from production, add identity-bound customer sessions, operator roles and tenant isolation, external ingress throttling, key rotation, retention controls and monitoring. Replace local chat availability with approved outbound delivery and receipts. Validate new language variants and run load and dispatch reconciliation trials. There is no outbound voice integration.
+
+## Reviewing a release
+
+The free Render Blueprint tracks commits on main when Blueprint Auto Sync is enabled. For an existing standalone service, select On Commit under Auto-Deploy. Keep both resources on the free plan. Compare the first 12 characters from `git rev-parse HEAD` with the revision returned by `GET /health` after a successful deployment. Local runs report `local`. A healthy response alone does not establish which revision is serving traffic.
+
+In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. Review uncertain writes before arranging manual corrections. The spend field applies to the current selection and clears when filters change. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.

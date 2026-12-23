@@ -1,14 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
-type Item = {
-  id: string;
-  awb: string;
-  brand: string;
-  reason: string;
-  status: string;
-  language: string;
-};
+import { Insights, label, summary, type Item } from "./Insights";
 type Entry = { event: string; at: string; body?: string };
 type Thread = { events: Entry[]; status: string };
 const chat = location.hash.startsWith("#chat/") ? location.hash.slice(6) : "";
@@ -65,7 +58,8 @@ function Conversation({
     return () => clearInterval(timer);
   }, [id]);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "nearest" });
+    const stream = bottom.current?.parentElement;
+    if (stream) stream.scrollTop = stream.scrollHeight;
   }, [data.events.length]);
   async function submit(send = false) {
     wait(true);
@@ -185,7 +179,9 @@ function Desk() {
     [draft, edit] = useState(""),
     [error, warn] = useState(""),
     [list, set] = useState<Item[]>([]),
-    [metrics, stats] = useState<Record<string, number>>({}),
+    [analytics, show] = useState(false),
+    [review, flag] = useState(""),
+    [lastSync, sync] = useState(""),
     [selected, pick] = useState(""),
     [q, search] = useState(""),
     [f, filter] = useState<Record<string, string>>({});
@@ -193,7 +189,8 @@ function Desk() {
     try {
       const d = await api("ops/queue", key);
       set(d.items);
-      stats(d.metrics);
+      pick((prev) => prev || d.items[0]?.id || "");
+      sync(time(new Date().toISOString()));
       auth(key);
       edit("");
       warn("");
@@ -234,17 +231,34 @@ function Desk() {
     );
   const matches = list.filter(
     (x) =>
+      (!review || x.uncertain) &&
       filters.every((k) => !f[k] || f[k] === x[k]) &&
       x.awb.toLowerCase().includes(q.toLowerCase()),
   );
   const current = matches.find((x) => x.id === selected) || matches[0];
+  const { metrics } = summary(matches);
+  function select(key: string, value: string) {
+    if (key === "review") flag(value);
+    else filter({ ...f, [key]: value });
+    pick("");
+    show(false);
+  }
+
   return (
     <main>
       <nav>
         <strong>
           Dellivery<span>.</span>
         </strong>{" "}
-        Recovery desk <em>● Live · 8s</em>
+        <div className="tabs">
+          <button aria-pressed={!analytics} onClick={() => show(false)}>
+            Queue
+          </button>
+          <button aria-pressed={analytics} onClick={() => show(true)}>
+            Insights
+          </button>
+        </div>
+        <em>{error ? "Disconnected" : "● Updated " + lastSync}</em>
         <button onClick={() => location.reload()}>Sign out</button>
       </nav>
       {error && <p role="alert">{error}</p>}
@@ -262,8 +276,8 @@ function Desk() {
                 [
                   metrics.contacted?.toLocaleString(),
                   metrics.resolved,
-                  metrics.rescued_pct + "%",
-                  Math.round(metrics.avg_time_to_resolve / 60) + " min",
+                  metrics.rescued_pct,
+                  metrics.avg_time_to_resolve,
                 ][i]
               }
             </b>
@@ -281,6 +295,7 @@ function Desk() {
           <select
             key={k}
             aria-label={k}
+            value={f[k] || ""}
             onChange={(e) => filter({ ...f, [k]: e.target.value })}
           >
             <option value="">
@@ -288,46 +303,72 @@ function Desk() {
             </option>
             {[...new Set(list.map((x) => x[k]))].sort().map((s) => (
               <option key={s} value={s}>
-                {human(s)}
+                {label(s)}
               </option>
             ))}
           </select>
         ))}
+        <button
+          className="reset"
+          onClick={() => {
+            filter({});
+            flag("");
+            search("");
+            pick("");
+          }}
+        >
+          Clear filters
+        </button>
       </div>
-      <div className="board">
-        <section className="queue">
-          <header>
-            <b>Shipment queue</b>
-            <small>{matches.length}</small>
-          </header>
-          <div>
-            {matches.map((x) => (
-              <button
-                className={x === current ? "selected" : ""}
-                key={x.id}
-                onClick={() => pick(x.id)}
-              >
-                <small>
-                  {x.awb} · {x.language}
-                </small>
-                <b>{x.brand}</b>
-                <i>{human(x.status)}</i>
-                <small>{human(x.reason)}</small>
-              </button>
-            ))}
-          </div>
-        </section>
-        {current ? (
-          <Conversation
-            key={current.id}
-            id={current.id}
-            token={token}
-            refresh={() => load(token)}
-          />
-        ) : (
-          <p>No matching shipments</p>
-        )}
-      </div>
+      {review && (
+        <button className="review" onClick={() => flag("")}>
+          Uncertain writes ×
+        </button>
+      )}
+      {analytics ? (
+        <Insights
+          items={matches}
+          select={select}
+          key={JSON.stringify([q, f, review])}
+        />
+      ) : (
+        <div className="board">
+          <section className="queue">
+            <header>
+              <b>Shipment queue</b>
+              <small>{matches.length}</small>
+            </header>
+            <div>
+              {matches.map((x) => (
+                <button
+                  className={x === current ? "selected" : ""}
+                  key={x.id}
+                  onClick={() => pick(x.id)}
+                >
+                  <small>
+                    {x.awb} · {x.language}
+                  </small>
+                  <b>{x.brand}</b>
+                  <i data-status={x.uncertain ? "uncertain" : x.status}>
+                    {x.uncertain ? "Verify write" : human(x.status)}
+                  </i>
+                  <small>{label(x.reason)}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+          {current ? (
+            <Conversation
+              key={current.id}
+              id={current.id}
+              token={token}
+              refresh={() => load(token)}
+            />
+          ) : (
+            <p>No matching shipments</p>
+          )}
+        </div>
+      )}
     </main>
   );
 }
