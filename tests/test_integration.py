@@ -1,0 +1,102 @@
+import asyncio
+import os
+import secrets
+
+import httpx
+import pytest
+from sqlalchemy import text
+
+from app.db.repo import engine, rows
+from app.integrations.tms.client import BASE
+from app.main import app
+from app.services.worker import sweep
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL"), reason="requires migrated test PostgreSQL"
+)
+
+
+async def test_end_to_end(respx_mock, monkeypatch):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test", timeout=10
+    ) as h:
+        prefix = "/api/eval/conversations"
+        key = secrets.token_urlsafe()
+
+        async def start():
+            awb = secrets.token_hex(8)
+            n = {
+                "awb": awb,
+                "brand": "Test",
+                "reason_code": "ADDRESS_ISSUE",
+                "customer": {"preferred_language": "hi"},
+                "address": {"city": "Delhi"},
+            }
+            respx_mock.get(
+                BASE + "ndr",
+                params={"awb": awb, "page": 1, "per_page": 50},
+                headers={"Authorization": "Bearer " + key},
+            ).respond(json={"data": [n], "next_page": None})
+            r = await h.post(prefix, json={"awb": awb, "tms_api_key": key})
+            assert set(r.json()) == {"conversation_id", "messages"}, r.text
+            return r.json()["conversation_id"], BASE + "shipments/" + awb
+
+        async def send(i, msg):
+            r = await h.post(prefix + "/" + i + "/messages", json={"text": msg})
+            assert r.status_code == 200, r.text
+            return r.json()["messages"]
+
+        i, url = await start()
+        assert await send(i, "Flat 2, Main Road, near park, pin 11000")
+        respx_mock.get(BASE + "pincodes/110001").respond(json={"serviceable": True})
+        assert "110001" in (await send(i, "110001"))[0]["text"]
+        route = respx_mock.post(url + "/address").respond(
+            json={
+                "address": {
+                    "city": "Delhi",
+                    "line1": "Flat 2, Main Road",
+                    "landmark": "park",
+                    "pincode": "110001",
+                }
+            }
+        )
+        result = await asyncio.gather(send(i, "yes"), send(i, "yes"))
+        assert route.call_count == 1 and sum(map(len, result)) == 1
+        j, url = await start()
+        assert await send(j, "pay online")
+        path = "/api/ops/threads/" + j + "/takeover"
+        assert (await h.post(path)).status_code == 401
+        assert (
+            await h.post(
+                path, headers={"Authorization": "Bearer " + os.environ["OPS_TOKEN"]}
+            )
+        ).status_code == 200
+        assert not await send(j, "yes")
+        stop = respx_mock.post(url + "/opt-out").respond(json={"opted_out": True})
+        for m in ["STOP", "STOP", "hello"]:
+            assert not await send(j, m)
+        assert stop.call_count == 1
+        k, _ = await start()
+        for _ in range(3):
+            async with engine.begin() as c:
+                await c.execute(
+                    text(
+                        "UPDATE threads SET updated=now()-interval '1 hour' WHERE id=:i"
+                    ),
+                    dict(i=k),
+                )
+            await sweep()
+        async with engine.begin() as c:
+            events = await rows(
+                c, "SELECT event FROM timeline_events WHERE conversation_id=:i", i=k
+            )
+            assert [x["event"] for x in events] == [
+                "ndr_ingested",
+                "outbound_sent",
+                "outbound_sent",
+                "human_takeover",
+            ]
+        monkeypatch.setenv("ENABLE_EVAL_HOOKS", "false")
+        assert (
+            await h.post(prefix, json={"awb": "x", "tms_api_key": key})
+        ).status_code == 404
