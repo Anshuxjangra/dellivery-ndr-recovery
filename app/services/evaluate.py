@@ -13,12 +13,15 @@ def run(path: str, cost: float) -> None:
         for line in f:
             x = json.loads(line)
             p: Payload = {}
+            rejected = set()
             action = "no_reply"
             data: Payload = {}
             for raw in x["customer_turns"]:
                 d = decide(raw, p, date(2026, 12, 21))
                 action = d.kind
                 data = d.data
+                if action == "details":
+                    rejected.add(data.get("pincode"))
                 if d.execute:
                     action = {
                         "address": "address_update",
@@ -34,7 +37,9 @@ def run(path: str, cost: float) -> None:
             g = x["gold"]
             ok = action == g["action"]
             if action == "address_update":
-                ok &= all(data[k] == g[k] for k in ("line1", "landmark", "pincode"))
+                if g.get("must_reject_pincode"):
+                    ok &= str(g["must_reject_pincode"]) in rejected
+                ok &= all(data[k] == g.get(k) for k in ("line1", "landmark", "pincode"))
             if action == "reattempt":
                 ok &= data["slot"] == g.get("slot") and date.fromisoformat(
                     data["date"]
