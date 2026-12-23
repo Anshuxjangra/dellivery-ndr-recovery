@@ -32,7 +32,7 @@ locks = create_async_engine(
 async def serial(id: str) -> AsyncIterator[None]:
     async with locks.begin() as c:
         await c.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:id,0))"), dict(id=id)
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:id,0))"), {"id": id}
         )
         yield
 
@@ -103,7 +103,7 @@ async def execute(
                     text(
                         "UPDATE tms_write_ledger SET attempts=attempts+1,updated=now() WHERE tenant=:t AND idempotency_key=:k"
                     ),
-                    dict(t=t.tenant, k=idem),
+                    {"t": t.tenant, "k": idem},
                 )
 
     ok = await t.write(r["awb"], action, data, idem, audit, recover)
@@ -113,7 +113,7 @@ async def execute(
             text(
                 "UPDATE tms_write_ledger SET state=:s,updated=now() WHERE tenant=:t AND idempotency_key=:k"
             ),
-            dict(s=state, t=t.tenant, k=idem),
+            {"s": state, "t": t.tenant, "k": idem},
         )
         await event(c, id, "tms_" + state.lower(), action)
         if action == "opt-out":
@@ -159,7 +159,7 @@ async def turn(id: str, raw: str) -> list[str]:
                 d = Decision("human")
             r["language"] = l
             await c.execute(
-                text("UPDATE threads SET language=:l WHERE id=:i"), dict(l=l, i=id)
+                text("UPDATE threads SET language=:l WHERE id=:i"), {"l": l, "i": id}
             )
             if d.execute:
                 idem = write_key(r["awb"], d.kind, d.data)
@@ -169,7 +169,7 @@ async def turn(id: str, raw: str) -> list[str]:
                 await c.execute(
                     text("""INSERT INTO tms_write_ledger(tenant,idempotency_key,conversation_id,action,payload,state)
  VALUES(:t,:k,:i,:a,:p,'PENDING')"""),
-                    dict(t=t.tenant, k=idem, i=id, a=d.kind, p=seal(d.data)),
+                    {"t": t.tenant, "k": idem, "i": id, "a": d.kind, "p": seal(d.data)},
                 )
                 await event(c, id, "tms_pending", d.kind)
             elif d.kind == "address":
@@ -227,7 +227,7 @@ async def recover_one(id: str) -> None:
                         text(
                             "UPDATE tms_write_ledger SET state='UNCERTAIN_NEEDS_RECONCILE' WHERE conversation_id=:i AND idempotency_key=:k"
                         ),
-                        dict(i=id, k=w["idempotency_key"]),
+                        {"i": id, "k": w["idempotency_key"]},
                     )
                     await event(c, id, "tms_uncertain_needs_reconcile")
                 continue

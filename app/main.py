@@ -42,7 +42,7 @@ async def safe(
 ) -> Response:
     try:
         r = await call(req)
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent sensitive exception details at the process boundary
         log.error("internal_error")
         r = JSONResponse({"detail": "Unavailable"}, 503)
     r.headers.update(

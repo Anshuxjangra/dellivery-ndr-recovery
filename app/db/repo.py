@@ -39,7 +39,7 @@ async def event(
         text(
             "INSERT INTO timeline_events(conversation_id,event,body) VALUES(:id,:e,:b)"
         ),
-        dict(id=id, e=name, b=seal(body) if body else None),
+        {"id": id, "e": name, "b": seal(body) if body else None},
     )
 
 
@@ -54,7 +54,7 @@ async def update(
         text(
             "UPDATE threads SET status=:s,pending=:p,updated=now(),outcome=:o,resolved=CASE WHEN :s='resolved' THEN now() ELSE resolved END WHERE id=:id"
         ),
-        dict(id=id, s=status, p=seal(p) if p else None, o=outcome),
+        {"id": id, "s": status, "p": seal(p) if p else None, "o": outcome},
     )
 
 
@@ -63,7 +63,7 @@ async def reserve(tenant: str) -> None:
         async with engine.begin() as c:
             await c.execute(
                 text("INSERT INTO quotas(tenant) VALUES(:t) ON CONFLICT DO NOTHING"),
-                dict(t=tenant),
+                {"t": tenant},
             )
             q = (
                 await rows(
@@ -77,7 +77,7 @@ async def reserve(tenant: str) -> None:
             if len(hits) < 24:
                 await c.execute(
                     text("UPDATE quotas SET hits=:h WHERE tenant=:t"),
-                    dict(h=hits + [now], t=tenant),
+                    {"h": hits + [now], "t": tenant},
                 )
                 return
         await asyncio.sleep(max(0.05, hits[0] + 61 - now))

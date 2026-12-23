@@ -32,7 +32,7 @@ async def sweep() -> None:
                 text(
                     "SELECT updated<now()-interval '30 minutes' FROM threads WHERE id=:i"
                 ),
-                dict(i=id),
+                {"i": id},
             ):
                 continue
             if r["reminder_sent"]:
@@ -42,7 +42,7 @@ async def sweep() -> None:
                     text(
                         "UPDATE threads SET reminder_sent=true,updated=now() WHERE id=:i"
                     ),
-                    dict(i=id),
+                    {"i": id},
                 )
                 await reply(c, id, say("reminder", r["language"]))
 
@@ -59,6 +59,6 @@ async def loop(fn: Callable[[], Awaitable[None]], seconds: int) -> None:
     while True:
         try:
             await fn()
-        except Exception:
+        except Exception:  # noqa: BLE001 - prevent sensitive exception details at the process boundary
             log.error("worker_error")
         await asyncio.sleep(seconds)

@@ -21,7 +21,7 @@ async def queue() -> Row:
   coalesce(round(avg(extract(epoch from resolved-created))::numeric,1),0) avg_time_to_resolve FROM threads""",
             )
         )[0]
-        return dict(items=items, metrics=metrics)
+        return {"items": items, "metrics": metrics}
 
 
 async def thread(id: str, public: bool = False) -> Row:
@@ -32,7 +32,7 @@ async def thread(id: str, public: bool = False) -> Row:
             items = [
                 x for x in items if x["event"] in ("inbound_received", "outbound_sent")
             ]
-        return dict(status=r["status"], events=items)
+        return {"status": r["status"], "events": items}
 
 
 async def takeover(id: str) -> None:

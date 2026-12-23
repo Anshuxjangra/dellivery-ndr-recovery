@@ -94,7 +94,7 @@ async def test_end_to_end(respx_mock, monkeypatch):
                     text(
                         "UPDATE threads SET updated=now()-interval '1 hour' WHERE id=:i"
                     ),
-                    dict(i=k),
+                    {"i": k},
                 )
             await sweep()
         async with engine.begin() as c:
