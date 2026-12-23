@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { Demo } from "./Demo";
 import { Insights, label, summary, type Item } from "./Insights";
 type Entry = { event: string; at: string; body?: string };
 type Thread = { events: Entry[]; status: string };
@@ -33,7 +34,9 @@ function Conversation({
   id,
   token,
   refresh,
+  item,
 }: {
+  item?: Item;
   id: string;
   token: string;
   refresh?: () => void;
@@ -42,12 +45,12 @@ function Conversation({
     [value, input] = useState(""),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
+  const [reviewNote, report] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const path = chat ? "chat/" + id : "ops/threads/" + id;
   async function load() {
     try {
       set(await api(path, token));
-      warn("");
     } catch (e) {
       warn(String(e));
     }
@@ -61,7 +64,25 @@ function Conversation({
     const stream = bottom.current?.parentElement;
     if (stream) stream.scrollTop = stream.scrollHeight;
   }, [data.events.length]);
+  async function verify() {
+    wait(true);
+    try {
+      const result = await api(path + "/verify", token, {});
+      report(
+        result.remaining
+          ? "No match. Escalate to dispatch before making changes."
+          : "Verified against the TMS.",
+      );
+      await load();
+      refresh?.();
+    } catch {
+      report("Verification unavailable. No booking was sent.");
+    } finally {
+      wait(false);
+    }
+  }
   async function submit(send = false) {
+    warn("");
     wait(true);
     try {
       await api(
@@ -98,7 +119,26 @@ function Conversation({
             </>
           )}
         </header>
-        <div className="stream">
+        {item && (
+          <div className="threadInfo">
+            <b>{item.brand}</b> · {item.awb} · {label(item.reason)}
+            {item.outcome && " · " + label(item.outcome)}
+          </div>
+        )}
+        {item?.uncertain && (
+          <div className="verify">
+            Unconfirmed TMS write{" "}
+            <button type="button" disabled={busy} onClick={verify}>
+              Verify only
+            </button>
+          </div>
+        )}
+        {reviewNote && (
+          <div role="status" className="threadInfo">
+            {reviewNote}
+          </div>
+        )}
+        <div className="stream" role="log">
           {data.events
             .filter((e) =>
               ["inbound_received", "outbound_sent"].includes(e.event),
@@ -211,6 +251,10 @@ function Desk() {
           Dellivery<span>.</span>
         </strong>
         <h1>Recovery desk</h1>
+        <p>
+          Review failed deliveries, follow customer replies and take over a
+          case.
+        </p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -226,7 +270,12 @@ function Desk() {
           />
           <button>Sign in</button>
         </form>
-        {error}
+        {error && <p role="alert">{error}</p>}
+        <div className="demoLink">
+          <small>Exploring the pilot?</small>
+          <a href="/?demo=1">Try four sample conversations →</a>
+          <small>No sign-in or customer data needed.</small>
+        </div>
       </main>
     );
   const matches = list.filter(
@@ -362,10 +411,25 @@ function Desk() {
               key={current.id}
               id={current.id}
               token={token}
+              item={current}
               refresh={() => load(token)}
             />
           ) : (
-            <p>No matching shipments</p>
+            <section className="empty">
+              <h2>
+                {list.length
+                  ? "No matching shipments"
+                  : "Waiting for shipments"}
+              </h2>
+              <p>
+                {list.length
+                  ? "Try clearing the filters or checking the AWB."
+                  : "Threads appear here after ingestion or an evaluation request."}
+              </p>
+              <a href="/?demo=1" target="_blank" rel="noreferrer">
+                Explore sample conversations ↗
+              </a>
+            </section>
           )}
         </div>
       )}
@@ -373,7 +437,9 @@ function Desk() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  chat ? (
+  new URLSearchParams(location.search).has("demo") ? (
+    <Demo />
+  ) : chat ? (
     <div className="phone">
       <Conversation id={chat} token="" />
     </div>
