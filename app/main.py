@@ -1,0 +1,77 @@
+import asyncio
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.routes import router
+from app.db.repo import engine
+from app.domain.errors import Failure
+from app.privacy.vault import log
+from app.services.orchestrator import locks
+from app.services.worker import loop, poll, sweep
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if len(os.environ["OPS_TOKEN"]) < 20:
+        raise RuntimeError("Set a strong OPS_TOKEN")
+    tasks = [asyncio.create_task(loop(sweep, 30))]
+    if os.getenv("TMS_KEY"):
+        tasks.append(asyncio.create_task(loop(poll, 300)))
+    try:
+        yield
+    finally:
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await engine.dispose()
+        await locks.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def safe(
+    req: Request, call: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    try:
+        r = await call(req)
+    except Exception:
+        log.error("internal_error")
+        r = JSONResponse({"detail": "Unavailable"}, 503)
+    r.headers.update(
+        {
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+        }
+    )
+    if req.method == "POST" or r.status_code >= 400:
+        log.info("request", status=r.status_code)
+    return r
+
+
+@app.exception_handler(Failure)
+async def failure(req: Request, e: Failure) -> Response:
+    return JSONResponse({"detail": "Request failed"}, e.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(req: Request, e: RequestValidationError) -> Response:
+    return JSONResponse({"detail": "Invalid input"}, 422)
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+app.include_router(router)
+app.mount("/", StaticFiles(directory="web/dist", html=True, check_dir=False))
