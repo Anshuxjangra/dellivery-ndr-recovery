@@ -72,10 +72,21 @@ async def test_end_to_end(respx_mock, monkeypatch):
             )
         ).status_code == 200
         assert not await send(j, "yes")
+        desk = path.replace("/takeover", "/messages")
+
+        async def answer():
+            return await h.post(
+                desk,
+                json={"text": "I can help with this shipment."},
+                headers={"Authorization": "Bearer " + os.environ["OPS_TOKEN"]},
+            )
+
+        assert (await answer()).status_code == 200
         stop = respx_mock.post(url + "/opt-out").respond(json={"opted_out": True})
         for m in ["STOP", "STOP", "hello"]:
             assert not await send(j, m)
         assert stop.call_count == 1
+        assert (await answer()).status_code == 409
         k, _ = await start()
         for _ in range(3):
             async with engine.begin() as c:
@@ -96,6 +107,36 @@ async def test_end_to_end(respx_mock, monkeypatch):
                 "outbound_sent",
                 "human_takeover",
             ]
+        # Simulate termination after remote success but before local commit.
+        from unittest.mock import AsyncMock
+
+        from app.db.repo import reserve
+        from app.integrations.tms.client import TMS
+        from app.services.orchestrator import recover_one
+
+        crash, url = await start()
+        await send(crash, "cancel it")
+        with monkeypatch.context() as m:
+            m.setattr(TMS, "write", AsyncMock(side_effect=RuntimeError("interrupted")))
+            response = await h.post(
+                prefix + "/" + crash + "/messages", json={"text": "yes"}
+            )
+            assert response.status_code == 503
+        check = respx_mock.get(url).respond(json={"status": "RTO_CONFIRMED"})
+        await asyncio.gather(recover_one(crash), recover_one(crash))
+        assert check.call_count == 1
+        async with engine.begin() as c:
+            ledger = await rows(
+                c,
+                "SELECT state FROM tms_write_ledger WHERE conversation_id=:i",
+                i=crash,
+            )
+            assert ledger == [{"state": "COMMITTED"}]
+        # Only the first 24 callers should reserve the current window.
+        tenant = secrets.token_hex()
+        await asyncio.gather(*(reserve(tenant) for _ in range(24)))
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(reserve(tenant), 0.1)
         monkeypatch.setenv("ENABLE_EVAL_HOOKS", "false")
         assert (
             await h.post(prefix, json={"awb": "x", "tms_api_key": key})
