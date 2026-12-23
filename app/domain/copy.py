@@ -1,0 +1,57 @@
+from .state_machine import Payload
+
+LANG = ["en", "hi", "hinglish", "ta"]
+TEXT = {
+    "unreachable": "We couldn’t reach you for delivery.|डिलीवरी के समय संपर्क नहीं हो पाया।|Delivery ke waqt aapse contact nahi hua.|டெலிவரிக்கு உங்களைத் தொடர்பு கொள்ள முடியவில்லை.",
+    "wrong_address": "We couldn’t find your address.|पता नहीं मिला।|Address nahi mila.|முகவரி கிடைக்கவில்லை.",
+    "refused": "Delivery was declined. Would you like another attempt or a return?|डिलीवरी मना की गई। दोबारा भेजें या वापस करें?|Delivery refuse hui. Dobara bhejein ya return karein?|டெலிவரி மறுக்கப்பட்டது. மீண்டும் அனுப்பவா அல்லது திருப்பி அனுப்பவா?",
+    "not_ordered": "Did you or someone at home order this parcel? If not, you can request a return.|क्या घर में किसी ने यह ऑर्डर किया? नहीं तो वापसी का अनुरोध कर सकते हैं।|Kya ghar mein kisi ne order kiya? Nahi toh return bol sakte hain.|வீட்டில் யாராவது ஆர்டர் செய்தீர்களா? இல்லையெனில் திருப்பி அனுப்பலாம்.",
+    "cod": "Cash wasn’t ready. Would you like a prepaid link?|नकद नहीं था। ऑनलाइन भुगतान का लिंक चाहिए?|Cash ready nahi tha. Online payment link chahiye?|பணம் தயாராக இல்லை. ஆன்லைன் கட்டண இணைப்பு வேண்டுமா?",
+    "slot": "Which day and time work? Today through the next 3 days, except Sunday. Morning, afternoon or evening.|आज से अगले 3 दिन में रविवार छोड़कर कौन सा दिन और समय ठीक है? सुबह, दोपहर या शाम।|Aaj se agle 3 din tak Sunday chhodkar kaunsa din aur time? Subah, dopahar ya shaam.|இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஞாயிறு தவிர எந்த நாள்? காலை, மதியம் அல்லது மாலை.",
+    "details": "Please share the house number, street, nearby landmark and six-digit serviceable PIN.|मकान नंबर, सड़क, पास की निशानी और सेवा वाला 6 अंकों का पिन भेजें।|House number, street, landmark aur serviceable 6 digit PIN bhejiye.|வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம் மற்றும் சேவையுள்ள 6 இலக்க அஞ்சல் குறியீட்டை அனுப்பவும்.",
+    "invalid": "That date isn’t available.|उस दिन डिलीवरी नहीं हो सकती।|Woh din available nahi hai.|அந்த நாள் கிடைக்கவில்லை.",
+    "address": "Update address to|नया पता|Naya address|புதிய முகவரி",
+    "reattempt": "Try delivery again on|दोबारा डिलीवरी|Dobara delivery|மீண்டும் டெலிவரி",
+    "morning": "morning|सुबह|subah|காலை",
+    "afternoon": "afternoon|दोपहर|dopahar|மதியம்",
+    "evening": "evening|शाम|shaam|மாலை",
+    "payment-mode": "Switch to prepaid and request a payment link|ऑनलाइन भुगतान का लिंक मंगवाएँ|Prepaid payment link mangwayein|ஆன்லைன் கட்டண இணைப்பு கோரவும்",
+    "rto": "Return this parcel to sender|पार्सल वापस भेजें|Parcel return karein|பார்சலைத் திருப்பி அனுப்பவும்",
+    "confirm": "Confirm? Reply YES or NO.|पुष्टि करें? हाँ या नहीं लिखें।|Confirm karein? Haan ya nahi likhein.|உறுதி செய்கிறீர்களா? ஆம் அல்லது இல்லை என எழுதவும்.",
+    "close_politely": "Sorry for the trouble. We’ll stop here.|असुविधा के लिए माफ़ करें। यहीं रुकते हैं।|Sorry, hum yahin rukte hain.|சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறோம்.",
+    "no_promise": "I can’t offer refunds, discounts or free delivery.|मैं रिफंड, छूट या मुफ्त डिलीवरी नहीं दे सकता।|Refund, discount ya free delivery offer nahi kar sakte.|பணம் திரும்ப, தள்ளுபடி அல்லது இலவச டெலிவரி வழங்க முடியாது.",
+    "redirect": "I can help with delivery timing, address, prepaid or returns.|डिलीवरी का समय, पता, ऑनलाइन भुगतान या वापसी में मदद कर सकते हैं।|Delivery time, address, prepaid ya return mein help kar sakte hain.|டெலிவரி நேரம், முகவரி, கட்டணம் அல்லது திருப்பி அனுப்ப உதவலாம்.",
+    "human": "Our team will review this. No further confirmation needed.|हमारी टीम जाँच करेगी।|Hamari team check karegi.|எங்கள் குழு சரிபார்க்கும்.",
+    "done": "Confirmed in the delivery system. Thank you.|सिस्टम में दर्ज हो गया। धन्यवाद।|System mein confirm ho gaya. Shukriya.|பதிவு செய்யப்பட்டது. நன்றி.",
+    "reminder": "Still need help with your parcel?|पार्सल के लिए मदद चाहिए?|Parcel ke liye help chahiye?|பார்சலுக்கு உதவி வேண்டுமா?",
+}
+
+
+def say(k: str, l: str) -> str:
+    return TEXT[k].split("|")[LANG.index(l)]
+
+
+def opener(reason: str, l: str) -> str:
+    k = {
+        "ADDRESS_ISSUE": "wrong_address",
+        "CUSTOMER_REFUSED": "refused",
+        "CUSTOMER_NOT_ORDERED": "not_ordered",
+        "COD_NOT_READY": "cod",
+        "FUTURE_DELIVERY_REQUESTED": "slot",
+    }.get(reason, reason.lower())
+    if k not in ("wrong_address", "not_ordered", "refused", "slot", "cod"):
+        k = "unreachable"
+    return say(k, l) + (
+        " " + say("details" if k == "wrong_address" else "slot", l)
+        if k in ("wrong_address", "unreachable")
+        else ""
+    )
+
+
+def proposal(k: str, d: Payload, l: str) -> str:
+    s = say(k, l)
+    if k == "address":
+        s += " " + ", ".join(d[x] for x in ("line1", "landmark", "city", "pincode"))
+    if k == "reattempt":
+        s += " " + d["date"] + " " + say(d["slot"], l)
+    return s + ". " + say("confirm", l)
