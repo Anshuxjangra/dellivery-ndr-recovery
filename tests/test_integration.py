@@ -65,6 +65,9 @@ async def test_end_to_end(respx_mock, monkeypatch):
         )
         result = await asyncio.gather(send(i, "yes"), send(i, "yes"))
         assert route.call_count == 1 and sum(map(len, result)) == 1
+        # Withdrawing contact permission must preserve the confirmed address outcome.
+        respx_mock.post(url + "/opt-out").respond(json={"opted_out": True})
+        assert not await send(i, "STOP")
         j, url = await start()
         assert await send(j, "pay online")
         path = "/api/ops/threads/" + j + "/takeover"
@@ -146,6 +149,7 @@ async def test_end_to_end(respx_mock, monkeypatch):
         )
         items = {item["id"]: item for item in queue.json()["items"]}
         assert items[i]["outcome"] == "address" and items[i]["replied"]
+        assert items[i]["status"] == "opted_out"
         assert items[i]["resolution_seconds"] >= 0
         assert not items[k]["replied"] and not items[k]["uncertain"]
         assert items[j]["status"] == "opted_out"
