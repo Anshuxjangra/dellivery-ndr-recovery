@@ -70,7 +70,7 @@ async def invalid(req: Request, e: RequestValidationError) -> Response:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "revision": os.getenv("RENDER_GIT_COMMIT", "local")[:12]}
 
 
 app.include_router(router)
