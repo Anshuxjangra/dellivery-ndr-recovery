@@ -1,6 +1,6 @@
 import os
 import secrets
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -9,6 +9,7 @@ from app.db.repo import Row
 from app.domain.errors import Failure
 from app.integrations.tms.client import TMS
 from app.services import ops, orchestrator, review
+from app.services.demo import walkthrough
 
 
 class Input(BaseModel):
@@ -96,3 +97,8 @@ async def verify(id: str) -> dict[str, int]:
 
 
 router.include_router(admin)
+
+
+@router.get("/demo/{case}")
+async def demo_case(case: Literal["retry", "address", "prepaid", "stop"]) -> list[Row]:
+    return await walkthrough(case)
