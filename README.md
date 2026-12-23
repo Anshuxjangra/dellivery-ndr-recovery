@@ -1,5 +1,9 @@
 # Dellivery NDR recovery
 
+[Open guided demo](https://dellivery-ndr-recovery.onrender.com/?demo=1) · [Watch the 75-second walkthrough](https://raw.githubusercontent.com/Anshuxjangra/dellivery-ndr-recovery/main/docs/walkthrough.mp4) · [Ops sign-in](https://dellivery-ndr-recovery.onrender.com/) · [Release status](https://dellivery-ndr-recovery.onrender.com/health)
+
+The guided demo needs no credentials. Select **Lost response** and press **Play**. A customer moves a delivery from morning to evening. Watch the write counter when the response disappears. The other examples show Hindi address repair, a Tamil prepaid request and English opt-out. Each uses fixed sample data with an in-memory transport and the application's decision and write logic. The PIN result in the example is simulated. These cases are isolated from the live queue.
+
 A FastAPI and PostgreSQL pilot for failed COD deliveries. The React desk and customer chat are served on the same origin. [Discovery and rollout criteria](docs/discovery.md) cover the desk workflow, economics and incident response.
 
 ## Local setup
@@ -73,10 +77,10 @@ The desk counts opened threads as contacted, acknowledged business actions inclu
 
 ## Pilot limits
 
-Keep this build on loopback. Before exposing real shipments, isolate evaluation from production, add identity-bound customer sessions, operator roles and tenant isolation, external ingress throttling, key rotation, retention controls and monitoring. Replace local chat availability with approved outbound delivery and receipts. Validate new language variants and run load and dispatch reconciliation trials. There is no outbound voice integration.
+Use only synthetic sandbox data on the public pilot. Free hosting can sleep, so polling, reminders and recovery can run late. Before exposing real shipments, isolate evaluation from production, add identity-bound customer sessions, operator roles and tenant isolation, external ingress throttling, key rotation, retention controls and monitoring. Replace local chat availability with approved outbound delivery and receipts. Validate new language variants and run load and dispatch reconciliation trials. There is no outbound voice integration.
 
 ## Reviewing a release
 
 The free Render Blueprint tracks commits on main when Blueprint Auto Sync is enabled. For an existing standalone service, select On Commit under Auto-Deploy. Keep both resources on the free plan. Compare the first 12 characters from `git rev-parse HEAD` with the revision returned by `GET /health` after a successful deployment. Local runs report `local`. A healthy response alone does not establish which revision is serving traffic.
 
-In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. Review uncertain writes before arranging manual corrections. The spend field applies to the current selection and clears when filters change. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.
+In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. For uncertain writes, select **Verify only**. The server reads the shipment and compares its fields to the approved payload. A match closes the review without contacting the customer. A mismatch stays open for dispatch. This action never sends another TMS mutation. The spend field applies to the current selection and clears when filters change. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.
