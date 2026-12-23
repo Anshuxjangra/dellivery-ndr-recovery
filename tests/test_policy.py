@@ -41,3 +41,17 @@ def test_privacy():
         "event": "redacted",
         "status": None,
     }
+
+
+def test_mask_and_identity():
+    from app.domain.identity import write_key
+    from app.privacy.tokenizer import mask
+
+    s = "House 42, Road 5 560001 hello@example.org +91 98765 43210"
+    token = mask(s)
+    assert token.restore() == s
+    assert token.display == "<PRIVATE_1><PIN_2><PRIVATE_3><EMAIL_4><PRIVATE_5><PHONE_6>"
+    assert write_key("a", "address", {"line1": "House  1"}) == write_key(
+        "a", "address", {"line1": " House 1 "}
+    )
+    assert write_key("a", "address", {}) != write_key("b", "address", {})

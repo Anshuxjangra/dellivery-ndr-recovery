@@ -11,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from app.db.repo import Row, engine, event, get, history, rows, update
 from app.domain.copy import opener, proposal, say
 from app.domain.errors import Failure
+from app.domain.identity import write_key
 from app.domain.state_machine import Decision, decide, lang
 from app.integrations.tms.client import TMS
-from app.privacy.vault import digest, reveal, seal
+from app.privacy.tokenizer import mask
+from app.privacy.vault import reveal, seal
 
 from .config import policy
 
@@ -130,9 +132,12 @@ async def turn(id: str, raw: str) -> list[str]:
             if r["status"] == "opted_out":
                 return []
             p = reveal(r["pending"]) if r["pending"] else {}
-            d = decide(raw, p, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+            private = mask(raw)
+            d = decide(
+                private.restore(), p, datetime.now(ZoneInfo("Asia/Kolkata")).date()
+            )
             await event(c, id, "inbound_received", raw)
-            await event(c, id, "pii_masked")
+            await event(c, id, "pii_masked", private.display)
             if d.kind != "opt-out" and r["status"] in (
                 "human",
                 "closed",
@@ -157,7 +162,7 @@ async def turn(id: str, raw: str) -> list[str]:
                 text("UPDATE threads SET language=:l WHERE id=:i"), dict(l=l, i=id)
             )
             if d.execute:
-                idem = digest(r["awb"], d.kind, d.data)
+                idem = write_key(r["awb"], d.kind, d.data)
                 if d.kind == "opt-out":
                     await event(c, id, "opt_out")
                 await update(c, id, "opted_out" if d.kind == "opt-out" else "writing")
@@ -167,7 +172,9 @@ async def turn(id: str, raw: str) -> list[str]:
                     dict(t=t.tenant, k=idem, i=id, a=d.kind, p=seal(d.data)),
                 )
                 await event(c, id, "tms_pending", d.kind)
-            elif d.kind != "address":
+            elif d.kind == "address":
+                await update(c, id, "active", dict(d.data, draft="address"))
+            else:
                 return await respond(c, r, d)
         if d.execute:
             return await execute(r, t, d.kind, d.data, idem, False)
