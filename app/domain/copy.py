@@ -27,6 +27,11 @@ TEXT = {
     "no_promise": "I can’t offer refunds, discounts or free delivery.|मैं रिफंड, छूट या मुफ्त डिलीवरी नहीं दे सकता।|Refund, discount ya free delivery offer nahi kar sakte.|பணம் திரும்ப, தள்ளுபடி அல்லது இலவச டெலிவரி வழங்க முடியாது.",
     "redirect": "I can help with delivery timing, address, prepaid or returns.|डिलीवरी का समय, पता, ऑनलाइन भुगतान या वापसी में मदद कर सकते हैं।|Delivery time, address, prepaid ya return mein help kar sakte hain.|டெலிவரி நேரம், முகவரி, கட்டணம் அல்லது திருப்பி அனுப்ப உதவலாம்.",
     "human": "Our team will review this. No further confirmation needed.|हमारी टीम जाँच करेगी।|Hamari team check karegi.|எங்கள் குழு சரிபார்க்கும்.",
+    "choose": "Please choose one request, a delivery time or a prepaid link?|पहले डिलीवरी का समय तय करें या भुगतान का लिंक मंगवाएँ?|Pehle delivery time ya prepaid link?|முதலில் டெலிவரி நேரமா அல்லது கட்டண இணைப்பா?",
+    "done_reattempt": "Your next delivery attempt is scheduled. Thank you.|अगली डिलीवरी का समय दर्ज हो गया। धन्यवाद।|Agli delivery ka slot book ho gaya. Shukriya.|அடுத்த டெலிவரி நேரம் பதிவு செய்யப்பட்டது. நன்றி.",
+    "done_address": "Your delivery address has been updated. Thank you.|डिलीवरी का पता बदल दिया गया है। धन्यवाद।|Delivery address update ho gaya. Shukriya.|டெலிவரி முகவரி மாற்றப்பட்டது. நன்றி.",
+    "done_payment-mode": "A prepaid link has been requested. This does not confirm payment.|भुगतान लिंक का अनुरोध दर्ज है। भुगतान की पुष्टि अभी नहीं हुई है।|Payment link request ho gaya. Payment abhi confirm nahi hua.|கட்டண இணைப்பு கோரப்பட்டது. பணம் செலுத்தியதாக இன்னும் உறுதியாகவில்லை.",
+    "done_rto": "The return request is recorded. Thank you.|वापसी का अनुरोध दर्ज हो गया। धन्यवाद।|Return request darj ho gayi. Shukriya.|திருப்பி அனுப்பும் கோரிக்கை பதிவு செய்யப்பட்டது. நன்றி.",
     "done": "Confirmed in the delivery system. Thank you.|सिस्टम में दर्ज हो गया। धन्यवाद।|System mein confirm ho gaya. Shukriya.|பதிவு செய்யப்பட்டது. நன்றி.",
     "reminder": "Still need help with your parcel?|पार्सल के लिए मदद चाहिए?|Parcel ke liye help chahiye?|பார்சலுக்கு உதவி வேண்டுமா?",
 }

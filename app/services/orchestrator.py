@@ -123,7 +123,9 @@ async def execute(
             await update(c, id, "resolved", outcome=action)
         else:
             await handoff(c, id)
-        return await reply(c, id, say("done" if ok else "human", r["language"]))
+        return await reply(
+            c, id, say("done_" + action if ok else "human", r["language"])
+        )
 
 
 async def turn(id: str, raw: str) -> list[str]:
@@ -135,7 +137,10 @@ async def turn(id: str, raw: str) -> list[str]:
             p = reveal(r["pending"]) if r["pending"] else {}
             private = mask(raw)
             d = decide(
-                private.restore(), p, datetime.now(ZoneInfo("Asia/Kolkata")).date()
+                private.restore(),
+                p,
+                datetime.now(ZoneInfo("Asia/Kolkata")).date(),
+                r["reason"] if r["status"] == "waiting" else "",
             )
             await event(c, id, "inbound_received", raw)
             await event(c, id, "pii_masked", private.display)

@@ -31,6 +31,23 @@ def allowed(day: date, today: date) -> bool:
 
 
 def window(t: str, p: dict[str, str], today: date) -> tuple[str, dict[str, str]] | None:
+    # Only use an alternative after a clearly rejected first clause.
+    clauses = re.split(r"\s*(?:[,;।]|\bbut\b|\binstead\b|लेकिन|ஆனால்)\s*", t, maxsplit=1)
+    if (
+        len(clauses) == 2
+        and re.search(NEGATIVE, clauses[0])
+        and clauses[1]
+        and not re.search(NEGATIVE, clauses[1])
+    ):
+        p = {k: v for k, v in p.items() if k in ("date", "slot")}
+        if any(re.search(pattern, clauses[0]) for pattern in SLOTS.values()):
+            p.pop("slot", None)
+        if any(
+            re.search(pattern, clauses[0])
+            for pattern in (*RELATIVE.values(), *WEEKDAYS, ISO)
+        ):
+            p.pop("date", None)
+        t = clauses[1]
     slots = {k for k, pat in SLOTS.items() if re.search(pat, t)}
     dates = set(re.findall(ISO, t))
     rest = t
