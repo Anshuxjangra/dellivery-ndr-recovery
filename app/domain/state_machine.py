@@ -1,6 +1,8 @@
 import re
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
+
+from .scheduling import allowed, window
 
 type Payload = dict[str, str]
 
@@ -11,14 +13,14 @@ def lang(t: str, prev: str) -> str:
     if re.search("[ऀ-ॿ]", t):
         return "hi"
     if re.search(
-        r"\b(hai|karo|kar|kya|kal|aaj|parso[n]?|haan|bhej|nahi|nhi|tha|tum|mujhe|bhai|chahiye|sahi|batao|mera|aap|lunga|kaun|aana|theek|paas)\b",
+        r"\b(hai|karo|kar|kya|kal|aaj|parso[n]?|haan|bhejo|bhej|nahi|nhi|tha|tum|mujhe|bhai|chahiye|sahi|batao|mera|aap|lunga|kaun|aana|theek|paas)\b",
         t,
     ):
         return "hinglish"
     return (
         "en"
         if re.search(
-            r"\b(yes|please|no|tomorrow|my|the|you|want|send|can|is|i|today|correct)\b",
+            r"\b(yes|please|no|tomorrow|tmrw|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|my|the|you|want|send|can|is|i|today|correct)\b",
             t,
         )
         else prev
@@ -32,10 +34,6 @@ class Decision:
     execute: bool = False
 
 
-def allowed(day: date, today: date) -> bool:
-    return 0 <= (day - today).days <= 3 and day.weekday() != 6
-
-
 def decide(raw: str, p: Payload, today: date) -> Decision:
     t = " ".join(raw.lower().replace("’", "'").split())
 
@@ -43,7 +41,7 @@ def decide(raw: str, p: Payload, today: date) -> Decision:
         return bool(re.search(pattern, t))
 
     if has(
-        r"^(please )?stop\b(?! wasting)|unsubscribe|do not contact|don't contact|do not message|opt[ -]?out|stop (messaging|contacting|sending|texting)|मैसेज बंद|संदेश बंद|நிறுத்து|message mat"
+        r"^(please )?stop\b(?! wasting)|unsubscribe|do not contact|don't contact|do not message|opt[ -]?out|stop (messaging|contacting|sending|texting)|मैसेज बंद|संदेश बंद|நிறுத்து|(?:message|msg|sms) (?:mat|band)|(?:मैसेज|संदेश|मेसेज) (?:मत|न भेज)|(?:செய்தி|மெசேஜ்) அனுப்ப வேண்டாம்|\b(?:dont|don't|do not) (?:text|message|call) me|\bstop[.! ]*$"
     ):
         return Decision("opt-out", {}, True)
     if has(
@@ -73,6 +71,20 @@ def decide(raw: str, p: Payload, today: date) -> Decision:
         return Decision("reset" if p else "close_politely")
     if has(
         "do not cancel|don't cancel|do not return|don't return|cancel mat|वापस मत|रद्द मत"
+    ):
+        return Decision("reset")
+    if has("cricket|match|score|मैच|மேட்ச்"):
+        return Decision("redirect")
+    schedule = window(t, p, today)
+    if (
+        schedule
+        and schedule[0] == "slot"
+        and not schedule[1]
+        and not has("never ordered|did not order")
+    ):
+        return Decision("slot")
+    if has(r"prepaid|\bupi\b|online|payment link|ऑनलाइन|यूपीआई|ஆன்லை|யுபிஐ") and has(
+        r"don.t want|do not want|no prepaid|not prepaid|nahi chahiye|नहीं चाहिए|வேண்டாம்"
     ):
         return Decision("reset")
     if has(
@@ -117,39 +129,6 @@ def decide(raw: str, p: Payload, today: date) -> Decision:
         ):
             return Decision("details", dict(a, draft="address"))
         return Decision("address", a)
-    if has("cricket|match|score|मैच|மேட்ச்"):
-        return Decision("redirect")
-    a = {k: v for k, v in p.items() if k in ("date", "slot")}
-    found_slots = []
-    for slot, pattern in [
-        ("morning", "morning|subah|subha|सुबह|காலை"),
-        ("afternoon", "afternoon|dopahar|dopहर|dophar|दोपहर|மதியம்"),
-        ("evening", "evening|shaam|sham|शाम|மாலை"),
-    ]:
-        if has(pattern):
-            found_slots.append(slot)
-            a["slot"] = slot
-    if len(found_slots) > 1:
-        return Decision("slot")
-    for n, pattern in [
-        (2, "day after tomorrow|parso|परस|மறுநாள்"),
-        (1, r"tomorrow|\bkal\b|कल|நாளை"),
-        (0, r"\btoday\b|\baaj\b|आज|இன்று"),
-    ]:
-        if has(pattern):
-            a["date"] = (today + timedelta(days=n)).isoformat()
-            break
-    if m := re.search(r"\d{4}-\d\d-\d\d", t):
-        a["date"] = m[0]
-    if a and (
-        a != {k: v for k, v in p.items() if k in ("date", "slot")}
-        or has("reschedule|delivery|deliver|bhej|भेज|அனுப்ப")
-    ):
-        if "date" in a:
-            try:
-                if not allowed(date.fromisoformat(a["date"]), today):
-                    return Decision("invalid")
-            except ValueError:
-                return Decision("invalid")
-        return Decision("reattempt" if len(a) == 2 else "slot", a)
+    if schedule:
+        return Decision(*schedule)
     return Decision("redirect")

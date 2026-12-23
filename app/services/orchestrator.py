@@ -205,6 +205,8 @@ async def respond(c: AsyncConnection, r: Row, d: Decision) -> list[str]:
         await update(c, id, "closed")
     else:
         await update(c, id, "active", d.data)
+    if k == "slot" and d.data:
+        k = "ask_time" if "date" in d.data else "ask_day"
     msg = say("redirect" if k == "reset" else k, l)
     if k == "invalid":
         msg += " " + say("slot", l)
