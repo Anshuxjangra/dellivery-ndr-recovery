@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!app/
+!app/**
+!web/
+!web/index.html
+!web/package*.json
+!web/tsconfig.json
+!web/src/
+!web/src/**
+!deploy/
+!deploy/start.py
+!alembic.ini
+!pyproject.toml
+!uv.lock
+**/__pycache__

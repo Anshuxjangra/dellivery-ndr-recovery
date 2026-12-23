@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: dellivery-ndr-recovery
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ndr-pilot
+          property: connectionString
+      - key: VAULT_SEED
+        generateValue: true
+      - key: OPS_TOKEN
+        generateValue: true
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+databases:
+  - name: ndr-pilot
+    plan: free
+    region: singapore
+    ipAllowList: []
