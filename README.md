@@ -1,0 +1,76 @@
+# Dellivery NDR recovery
+
+A FastAPI and PostgreSQL pilot for failed COD deliveries. The React desk and customer chat are served on the same origin. [Discovery and rollout criteria](docs/discovery.md) cover the desk workflow, economics and incident response.
+
+## Local setup
+
+Use Python 3.12+, uv, Node 22.12+ and a dedicated PostgreSQL database. The database role needs schema creation rights for Alembic. Create a sandbox tenant through [the TMS](https://d2fx6o52qv8n2b.cloudfront.net/) using its documented tenant endpoint. Keep the key private.
+
+```sh
+uv sync --frozen --python 3.12
+(cd web && npm ci && npm run build)
+umask 077
+# Run once in a new checkout. Keep SECRET stable across restarts.
+.venv/bin/python - <<'PY'
+from cryptography.fernet import Fernet
+import secrets
+with open('.env','x') as f:
+    print('DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@localhost/ndr',file=f)
+    print('SECRET='+Fernet.generate_key().decode(),file=f)
+    print('OPS_TOKEN='+secrets.token_urlsafe(32),file=f)
+    print('ENABLE_EVAL_HOOKS=true',file=f)
+    print('TMS_KEY=',file=f)
+PY
+```
+
+Edit the database URL and optional polling key in the private shell file. Quote values containing shell metacharacters. Run `./run.sh` to migrate and start on [localhost:8010](http://127.0.0.1:8010). Sign in with OPS_TOKEN. The console keeps the token in memory. Select a shipment and choose **Open chat**. Try “kal shaam ko bhej do” on a day when tomorrow is eligible. Check the proposed date, then reply “haan”. **Take over** pauses automation and unlocks desk replies. STOP permanently suppresses messages on that tenant and AWB.
+
+Polling starts immediately when TMS_KEY is set and repeats five minutes after each pass. Each key has its own sliding window, shared by processes using the same database. Allow several minutes for 2,000 events. Use a separate key for evaluation to avoid competing with the feed. Leaving TMS_KEY empty runs only on-demand ingestion. One waiting reminder is due at 30 minutes and desk handoff at 60 minutes. The worker checks every 30 seconds.
+
+## Evaluation contract
+
+Enable only in the isolated pilot. See [local OpenAPI](http://127.0.0.1:8010/docs). Both endpoints finish their work before responding.
+
+```text
+POST /api/eval/conversations
+{"awb":"<shipment>","tms_api_key":"<tenant key>"}
+→ {"conversation_id":"<opaque id>","messages":[{"text":"..."}]}
+
+POST /api/eval/conversations/{id}/messages
+{"text":"Tomorrow morning"}
+→ {"messages":[{"text":"..."}]}
+```
+
+A repeated start reuses the thread. Suppressed turns return an empty messages array. The evaluation key is encrypted with the thread and never replaces the poller key. The chat link is a bearer capability. Anyone holding it can read and reply to that thread. Keep links private.
+
+## Architecture and failure handling
+
+- `app/api` validates requests and guards operations with a bearer token. `app/domain` parses English, Hindi, Hinglish and Tamil locally. No third-party language model is called. Ambiguous language can require clarification. Existing shipment city is retained for corrections. Dates use IST and exclude Sunday. PINs require a positive serviceability response.
+- `app/services` serializes turns, takeovers and reminder decisions with transaction-scoped PostgreSQL advisory locks. Once a takeover commits, automation cannot reply. An already submitted external request cannot be recalled. Each shipment has one thread per tenant for the pilot.
+- `app/db` stores encrypted bodies, pending proposals and a write ledger. Before sending, commit PENDING with the hash of AWB, action and canonical payload. `app/integrations/tms` sends that same key on every attempt. After transport ambiguity or a server error, verify the precise shipment fields first. A matching read commits without replay. A failed verification read stops retries. Rate reservations include verification reads and retries.
+- A worker rechecks stale PENDING records after two minutes. For UNCERTAIN_NEEDS_RECONCILE, inspect the timeline and compare shipment state with the approved request in the authenticated desk. Escalate mismatches to dispatch before manual correction. Never issue a fresh booking blindly. Local opt-out remains in force on remote failure.
+- `app/privacy` tokenizes entire inbound text including residual street details. Structured logs allow only predefined events, time and numeric status. Access logs are disabled. The trusted desk can read original text. Do not enable SQL parameter, request body or capability URL logging upstream.
+- Optional shell setting `BRANDS='{"Example":{"greeting":"Namaste","languages":["hi","en"],"actions":["address","reattempt"]}}'` controls opening tone, languages and allowed actions. Use reviewed greetings. Unsupported requests go to the desk. Opt-out always wins.
+
+## Checks
+
+```sh
+.venv/bin/mypy app
+.venv/bin/python -m pytest -q
+# For the database integration test, supply a separate empty PostgreSQL URL
+# in TEST_DATABASE_URL. Never run sweeps on the pilot database during tests.
+set -a
+. ./.env
+set +a
+DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/alembic upgrade head
+TEST_DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/python -m pytest -q
+.venv/bin/python -m app.services.evaluate /path/to/sample_conversations.jsonl 900
+```
+
+The last argument is illustrative total INR spend. On the supplied v1.1 set, local replay matched 300/300 outcomes with 183 provisional recovery actions. Replay uses a Monday fixture to test relative days without a Sunday collision. It checks extracted address, PIN rejection, date and slot fields. Empty threads score as no reply. Separate tests cover reminders, forbidden dates, authorization, concurrent approvals, crash recovery, 429/500 and lost responses. The pilot set was used during development. This score does not estimate unseen accuracy or confirmed deliveries.
+
+The desk counts opened threads as contacted, acknowledged business actions including RTO as resolved, and acknowledged address, prepaid or re-attempt actions over all threads as provisional rescued percentage. Average resolution time is in seconds in the API. Payment requests can still be pending. Actual cost per rescue and RTO reduction require final delivery scans and observed costs.
+
+## Pilot limits
+
+Keep this build on loopback. Before exposing real shipments, isolate evaluation from production, add identity-bound customer sessions, operator roles and tenant isolation, external ingress throttling, key rotation, retention controls and monitoring. Replace local chat availability with approved outbound delivery and receipts. Validate new language variants and run load and dispatch reconciliation trials. There is no outbound voice integration.
