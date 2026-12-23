@@ -1,6 +1,6 @@
 import asyncio
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -17,7 +17,7 @@ from app.services.worker import loop, poll, sweep
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if len(os.environ["OPS_TOKEN"]) < 20:
         raise RuntimeError("Set a strong OPS_TOKEN")
     tasks = [asyncio.create_task(loop(sweep, 30))]

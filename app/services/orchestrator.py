@@ -1,6 +1,6 @@
 import os
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -30,7 +30,7 @@ locks = create_async_engine(
 
 
 @asynccontextmanager
-async def serial(id: str) -> AsyncIterator[None]:
+async def serial(id: str) -> AsyncGenerator[None, None]:
     async with locks.begin() as c:
         await c.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:id,0))"), {"id": id}
@@ -167,8 +167,8 @@ async def turn(id: str, raw: str) -> list[str]:
             await c.execute(
                 text("UPDATE threads SET language=:l WHERE id=:i"), {"l": l, "i": id}
             )
-            if d.execute:
-                idem = write_key(r["awb"], d.kind, d.data)
+            idem = write_key(r["awb"], d.kind, d.data) if d.execute else None
+            if idem is not None:
                 if d.kind == "opt-out":
                     await event(c, id, "opt_out")
                 await update(c, id, "opted_out" if d.kind == "opt-out" else "writing")
@@ -182,7 +182,7 @@ async def turn(id: str, raw: str) -> list[str]:
                 await update(c, id, "active", dict(d.data, draft="address"))
             else:
                 return await respond(c, r, d)
-        if d.execute:
+        if idem is not None:
             return await execute(r, t, d.kind, d.data, idem, False)
         d.data["city"] = city
         try:
