@@ -67,13 +67,13 @@ function Conversation({
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" });
   }, [data.events.length]);
-  async function submit() {
+  async function submit(send = false) {
     wait(true);
     try {
       await api(
-        path + (chat ? "/messages" : "/takeover"),
+        path + (send ? "/messages" : "/takeover"),
         token,
-        chat ? { text: value } : {},
+        send ? { text: value } : {},
       );
       input("");
       await load();
@@ -98,7 +98,7 @@ function Conversation({
               <a href={"/#chat/" + id} target="_blank" rel="noreferrer">
                 Open chat ↗
               </a>
-              <button disabled={!open || busy} onClick={submit}>
+              <button disabled={!open || busy} onClick={() => submit()}>
                 Take over
               </button>
             </>
@@ -124,11 +124,11 @@ function Conversation({
           <div ref={bottom} />
         </div>
         {error && <p role="alert">{error}</p>}
-        {chat ? (
+        {chat || data.status === "human" ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              submit();
+              submit(true);
             }}
           >
             <input
@@ -138,7 +138,11 @@ function Conversation({
               maxLength={1200}
               onChange={(e) => input(e.target.value)}
               placeholder={
-                data.status === "opted_out" ? "Opted out" : "Type a message"
+                data.status === "opted_out"
+                  ? "Opted out"
+                  : chat
+                    ? "Type a message"
+                    : "Reply as desk agent"
               }
             />
             <button disabled={busy || !value.trim()}>Send</button>

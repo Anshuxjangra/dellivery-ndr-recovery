@@ -1,7 +1,10 @@
-from app.db.repo import Row, engine, get, history, rows
-from app.domain.errors import Failure
+from datetime import date
 
-from .orchestrator import handoff, serial
+from app.db.repo import Row, engine, event, get, history, rows
+from app.domain.errors import Failure
+from app.domain.state_machine import decide
+
+from .orchestrator import handoff, reply, serial
 
 
 async def queue() -> Row:
@@ -40,3 +43,17 @@ async def takeover(id: str) -> None:
         if r["status"] not in ("waiting", "active", "confirming"):
             raise Failure(409)
         await handoff(c, id)
+
+
+async def send(id: str, message: str) -> None:
+    async with serial(id), engine.begin() as c:
+        if (await get(c, id))["status"] != "human":
+            raise Failure(409)
+        if decide(message, {}, date.today()).kind in (
+            "no_promise",
+            "close_politely",
+            "opt-out",
+        ):
+            raise Failure(422)
+        await event(c, id, "desk_reply")
+        await reply(c, id, message)

@@ -85,4 +85,9 @@ async def take(id: str) -> None:
     await ops.takeover(id)
 
 
+@admin.post("/threads/{id}/messages")
+async def desk_reply(id: str, body: Message) -> None:
+    await ops.send(id, body.text)
+
+
 router.include_router(admin)
