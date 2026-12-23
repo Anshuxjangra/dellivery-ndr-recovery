@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 
 type Frame = { title: string; text: string; customer: boolean; writes: number };
 const cases = [

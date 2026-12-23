@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 export type Item = {
   id: string;
   awb: string;
