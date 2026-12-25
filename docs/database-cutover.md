@@ -1,6 +1,6 @@
 # PostgreSQL cutover
 
-This procedure requires a maintenance window. Shipping the code alone leaves Render on the original database. Never add credentials to Git, screenshots, tickets or chat.
+This procedure requires a maintenance window. Existing deployments must set NEON_DATABASE_URL after the copy. Fresh deployments supply it when creating the Blueprint. Never add credentials to Git, screenshots, tickets or chat.
 
 ## Prepare
 

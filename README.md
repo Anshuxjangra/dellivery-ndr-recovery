@@ -112,4 +112,4 @@ The free Render Blueprint tracks commits on main when Blueprint Auto Sync is ena
 
 In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. For uncertain writes, select **Verify only**. The server reads the shipment and compares its fields to the approved payload. A match closes the review without contacting the customer. A mismatch stays open for dispatch. This action never sends another TMS mutation. The spend field applies to the current selection and clears when filters change. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.
 
-For the optional Neon migration, follow the [PostgreSQL cutover procedure](docs/database-cutover.md). The default Blueprint still uses Render PostgreSQL.
+The Render Blueprint requires a private NEON_DATABASE_URL for a direct Neon endpoint. Keep the same VAULT_SEED when migrating. See the [PostgreSQL cutover procedure](docs/database-cutover.md).
