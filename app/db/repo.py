@@ -1,22 +1,15 @@
 import asyncio
-import os
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.db.connection import database_engine
 from app.domain.errors import Failure
 from app.privacy.vault import reveal, seal
 
 type Row = dict[str, Any]
-engine = create_async_engine(
-    os.environ["DATABASE_URL"],
-    pool_size=12,
-    max_overflow=8,
-    pool_timeout=10,
-    connect_args={"timeout": 8, "command_timeout": 15},
-    hide_parameters=True,
-)
+engine = database_engine()
 
 
 async def rows(c: AsyncConnection, sql: str, **kw: Any) -> list[Row]:

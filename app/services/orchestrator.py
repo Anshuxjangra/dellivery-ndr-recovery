@@ -1,4 +1,3 @@
-import os
 import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -6,8 +5,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.db.connection import database_engine
 from app.db.repo import Row, engine, event, get, history, rows, update
 from app.domain.copy import opener, say
 from app.domain.errors import Failure
@@ -21,13 +21,7 @@ from app.privacy.vault import reveal, seal
 from .config import policy
 from .understanding import understand
 
-locks = create_async_engine(
-    os.environ["DATABASE_URL"],
-    pool_size=6,
-    max_overflow=0,
-    pool_timeout=90,
-    connect_args={"timeout": 8, "command_timeout": 120},
-)
+locks = database_engine(locks=True)
 
 
 @asynccontextmanager

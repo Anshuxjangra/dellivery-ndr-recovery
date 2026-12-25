@@ -8,11 +8,15 @@ import sys
 
 
 def configure() -> None:
-    url = os.environ["DATABASE_URL"]
-    for prefix in ("postgres://", "postgresql://"):
-        if url.startswith(prefix):
-            os.environ["DATABASE_URL"] = "postgresql+asyncpg://" + url[len(prefix) :]
-            break
+    if "NEON_DATABASE_URL" in os.environ:
+        from urllib.parse import urlsplit
+
+        target = os.environ.pop("NEON_DATABASE_URL")
+        if not (urlsplit(target).hostname or "").endswith(
+            (".neon.tech", ".neon.build")
+        ):
+            raise ValueError("Invalid Neon endpoint")
+        os.environ["DATABASE_URL"] = target
     seed = os.environ.pop("VAULT_SEED")
     os.environ["SECRET"] = base64.urlsafe_b64encode(
         hashlib.sha256(seed.encode()).digest()
