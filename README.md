@@ -1,5 +1,13 @@
 # Dellivery NDR recovery
 
+## Before automated evaluation
+
+[Render Free](https://render.com/docs/free) sleeps after 15 minutes without inbound traffic. The first request can time out or return a temporary gateway error while the service starts.
+
+1. Before sending either evaluation POST, call [GET /health](https://dellivery-ndr-recovery.onrender.com/health).
+2. If the request times out or returns HTTP 502, 503 or 504, wait 5 seconds and retry **only the health check** for up to 120 seconds total. Proceed when HTTP 200 returns JSON with `"status":"ok"`. If the service stays unavailable, report the failure.
+3. Run the [evaluation requests](#evaluation-contract) unchanged. Avoid blindly replaying a timed-out message POST because it may already have advanced the conversation.
+
 [Open guided demo](https://dellivery-ndr-recovery.onrender.com/?demo=1) · [Watch the 75-second walkthrough](https://raw.githubusercontent.com/Anshuxjangra/dellivery-ndr-recovery/main/docs/walkthrough.mp4) · [Ops sign-in](https://dellivery-ndr-recovery.onrender.com/) · [Release status](https://dellivery-ndr-recovery.onrender.com/health)
 
 The guided demo needs no credentials. Select **Lost response** and press **Play**. A customer moves a delivery from morning to evening. Watch the write counter when the response disappears. The other examples show Hindi address repair, a Tamil prepaid request and English opt-out. Each uses fixed sample data with an in-memory transport and the application's decision and write logic. The PIN result in the example is simulated. These cases are isolated from the live queue.
