@@ -41,8 +41,15 @@ def suggest(t: str, pred: "Prediction") -> Decision | None:
         return None
     if not re.search(EVIDENCE[kind], t):
         return None
+    # Vocabulary filtering can discard a negation. Check the original clause
+    # before allowing any inferred return or prepaid proposal.
+    if kind in {"rto", "payment-mode"} and re.search(
+        r"\b(no|not|never|cannot|can.t|don.t|dont|avoid|decline|nahi|nhi|mat|paid)\b|नहीं|मत |இல்லை|வேண்டாம்",
+        t,
+    ):
+        return None
     if kind == "payment-mode":
-        if re.search(r"\b(no|cash|nahi|nhi|avoid|decline)\b|नहीं|இல்லை", t):
+        if re.search(r"\bcash\b", t):
             return None
         return Decision(kind, {"mode": "prepaid"})
     if kind == "rto":
