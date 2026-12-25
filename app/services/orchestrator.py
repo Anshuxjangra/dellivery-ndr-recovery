@@ -9,10 +9,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.db.repo import Row, engine, event, get, history, rows, update
-from app.domain.address import missing
-from app.domain.copy import opener, proposal, say
+from app.domain.copy import opener, say
 from app.domain.errors import Failure
 from app.domain.identity import write_key
+from app.domain.replies import plan
 from app.domain.state_machine import Decision, lang
 from app.integrations.tms.client import TMS
 from app.privacy.tokenizer import mask
@@ -150,6 +150,13 @@ async def turn(id: str, raw: str) -> list[str]:
             if model_event:
                 await event(c, id, model_event)
             if d.kind != "opt-out" and not automation:
+                if r["status"] == "human":
+                    await c.execute(
+                        text(
+                            "UPDATE threads SET updated=clock_timestamp() WHERE id=:i"
+                        ),
+                        {"i": id},
+                    )
                 return []
             key, city = reveal(r["secret"])
             t = TMS(key)
@@ -201,24 +208,12 @@ async def turn(id: str, raw: str) -> list[str]:
 
 
 async def respond(c: AsyncConnection, r: Row, d: Decision) -> list[str]:
-    id, l, k = r["id"], r["language"], d.kind
-    if k in ("address", "payment-mode", "reattempt", "rto"):
-        await update(c, id, "confirming", dict(d.data, action=k))
-        return await reply(c, id, proposal(k, d.data, l))
-    if k == "human":
-        await handoff(c, id)
-    elif k == "close_politely":
-        await update(c, id, "closed")
+    response = plan(d, r["language"])
+    if response.status == "human":
+        await handoff(c, r["id"])
     else:
-        await update(c, id, "active", d.data)
-    if k == "details":
-        k = missing(d.data)
-    if k == "slot" and d.data:
-        k = "ask_time" if "date" in d.data else "ask_day"
-    msg = say("redirect" if k == "reset" else k, l)
-    if k == "invalid":
-        msg += " " + say("slot", l)
-    return await reply(c, id, msg)
+        await update(c, r["id"], response.status, response.pending)
+    return await reply(c, r["id"], response.message)
 
 
 async def recover_one(id: str) -> None:

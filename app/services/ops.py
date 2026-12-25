@@ -1,5 +1,7 @@
 from datetime import date
 
+from sqlalchemy import text
+
 from app.db.repo import Row, engine, event, get, history, rows
 from app.domain.errors import Failure
 from app.domain.state_machine import decide
@@ -11,7 +13,9 @@ async def queue() -> Row:
     async with engine.begin() as c:
         items = await rows(
             c,
-            """SELECT t.id,awb,status,language,brand,reason,outcome,updated,
+            """SELECT t.id,awb,status,language,brand,reason,outcome,updated,created,reminder_sent,
+            (SELECT e.event FROM timeline_events e WHERE e.conversation_id=t.id
+             AND e.event IN ('inbound_received','outbound_sent') ORDER BY e.id DESC LIMIT 1) AS last_direction,
             extract(epoch FROM resolved-created)::float AS resolution_seconds,
             EXISTS (SELECT 1 FROM timeline_events e WHERE e.conversation_id=t.id
                     AND e.event='inbound_received') AS replied,
@@ -61,5 +65,9 @@ async def send(id: str, message: str) -> None:
             "opt-out",
         ):
             raise Failure(422)
+        await c.execute(
+            text("UPDATE threads SET updated=clock_timestamp() WHERE id=:id"),
+            {"id": id},
+        )
         await event(c, id, "desk_reply")
         await reply(c, id, message)

@@ -10,6 +10,7 @@ from app.domain.errors import Failure
 from app.integrations.tms.client import TMS
 from app.services import ops, orchestrator, review
 from app.services.demo import walkthrough
+from app.services.preview import practice
 
 
 class Input(BaseModel):
@@ -104,3 +105,21 @@ async def demo_case(
     case: Literal["retry", "address", "prepaid", "stop", "intent"],
 ) -> list[Row]:
     return await walkthrough(case)
+
+
+class PracticeInput(Input):
+    reason: Literal[
+        "CUSTOMER_NOT_REACHABLE",
+        "ADDRESS_ISSUE",
+        "COD_NOT_READY",
+        "CUSTOMER_REFUSED",
+        "CUSTOMER_NOT_ORDERED",
+    ] = "CUSTOMER_NOT_REACHABLE"
+    language: Literal["en", "hi", "hinglish", "ta"] = "en"
+    cursor: str | None = Field(default=None, max_length=16384)
+    text: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+@router.post("/preview")
+async def preview(body: PracticeInput) -> dict[str, object]:
+    return await practice(body.reason, body.language, body.cursor, body.text)
