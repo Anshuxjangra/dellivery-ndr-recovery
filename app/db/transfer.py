@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.db.connection import connect_options, database_url
 
+# Compare textual keys bytewise across clusters with different default locales.
 TABLES = {
-    "threads": "id",
+    "threads": 'id COLLATE "C"',
     "timeline_events": "id",
-    "tms_write_ledger": "tenant,idempotency_key",
-    "quotas": "tenant",
+    "tms_write_ledger": 'tenant COLLATE "C",idempotency_key COLLATE "C"',
+    "quotas": 'tenant COLLATE "C"',
 }
 
 
