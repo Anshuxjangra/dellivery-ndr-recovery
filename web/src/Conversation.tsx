@@ -1,3 +1,4 @@
+import { priority } from "./operations";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowLeft,
@@ -124,6 +125,7 @@ export function Conversation({
     }
   }
   const open = isOpen(data.status);
+  const task = item && priority(item);
   return (
     <>
       <section className="conversation">
@@ -164,6 +166,11 @@ export function Conversation({
           )}
           {fixture && <span className="pill">Sample</span>}
         </header>
+        {task && !item?.uncertain && (
+          <div className="nextStep">
+            <strong>{task.tag}</strong> {task.action}
+          </div>
+        )}
         {item?.uncertain && (
           <div className="notice">
             Unverified write. Check dispatch before retrying.{" "}

@@ -31,6 +31,7 @@ import {
   type Item,
   type Queue,
 } from "./data";
+import { priority, prioritized } from "./operations";
 import { samples } from "./samples";
 const params = new URLSearchParams(location.search);
 const chat = location.hash.startsWith("#chat/") ? location.hash.slice(6) : "";
@@ -140,18 +141,8 @@ function Desk({
   );
   const queues = [
     ["", "All", base],
-    [
-      "review",
-      "Needs review",
-      base
-        .filter(needsReview)
-        .sort(
-          (a, b) =>
-            Number(b.uncertain) - Number(a.uncertain) ||
-            Number(overdue(b)) - Number(overdue(a)) ||
-            Date.parse(a.updated) - Date.parse(b.updated),
-        ),
-    ],
+    ["priority", "Priority", prioritized(base)],
+    ["review", "Needs review", prioritized(base.filter(needsReview))],
     ["late", "Open >2h", base.filter(overdue)],
     ["uncertain", "Verify", base.filter((x) => x.uncertain)],
   ] as const;
@@ -242,6 +233,28 @@ function Desk({
           </p>
         )}
         <Cards items={rows} />
+        {live && (
+          <div className="pulse" role="status">
+            <b>{error ? "Queue offline · last snapshot" : "Queue connected"}</b>
+            <span>
+              All shipments · TMS activity on this server · last 15 min, up to
+              500 requests
+            </span>
+            {data.traffic?.requests ? (
+              <>
+                <strong>{data.traffic.requests} calls</strong>
+                <strong className={data.traffic.failures ? "alarm" : ""}>
+                  {data.traffic.failures} failed or timed out
+                </strong>
+                <strong className={data.traffic.limited ? "alarm" : ""}>
+                  {data.traffic.limited} rate limited
+                </strong>
+              </>
+            ) : (
+              "No recent requests"
+            )}
+          </div>
+        )}
         <div className="filters">
           <div className="field">
             <Search />
@@ -294,6 +307,7 @@ function Desk({
         </div>
         <div hidden={!insights}>
           <Insights
+            sample={!live}
             items={rows}
             select={(k, v) => {
               change(k, v);
@@ -302,6 +316,13 @@ function Desk({
           />
         </div>
         <div hidden={insights}>
+          {filters.review === "priority" && (
+            <p className="orderNote">
+              Verify uncertain writes first, then check delayed writes, customer
+              replies, desk handoffs and cases open over two hours. Oldest
+              update first within each group.
+            </p>
+          )}
           {!item ? (
             <section className="empty">
               <Inbox />
@@ -342,10 +363,9 @@ function Desk({
                     </div>
                     <small>
                       {label(x.reason)} · {label(x.language)}{" "}
-                      {x.status === "human" &&
-                        x.last_direction === "inbound_received" && (
-                          <b> · Reply due</b>
-                        )}
+                      {priority(x) && (
+                        <b className="attention"> · {priority(x)?.tag}</b>
+                      )}
                     </small>
                   </button>
                 ))}

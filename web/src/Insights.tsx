@@ -1,4 +1,6 @@
 import { label, type Item } from "./data";
+import { Performance } from "./Performance";
+import { recovered as isRecovered } from "./operations";
 import { useState } from "react";
 const money = (v: number) =>
   v.toLocaleString("en-IN", {
@@ -8,9 +10,7 @@ const money = (v: number) =>
   });
 export function summary(items: Item[]) {
   const resolved = items.filter((x) => x.resolution_seconds != null);
-  const recovered = resolved.filter((x) =>
-    ["reattempt", "address", "payment-mode"].includes(x.outcome || ""),
-  ).length;
+  const recovered = resolved.filter(isRecovered).length;
   const avg =
     resolved.reduce((n, x) => n + (x.resolution_seconds || 0), 0) /
     resolved.length;
@@ -34,7 +34,9 @@ export function summary(items: Item[]) {
 export function Insights({
   items,
   select,
+  sample,
 }: {
+  sample: boolean;
   items: Item[];
   select: (key: string, value: string) => void;
 }) {
@@ -52,6 +54,7 @@ export function Insights({
   ];
   return (
     <div className="insights">
+      <Performance items={items} select={select} sample={sample} />
       <section>
         <h2>Recovery funnel</h2>
         <small>Share of filtered shipments</small>
@@ -94,7 +97,11 @@ export function Insights({
       </section>
       <section>
         <h2>Recorded outcomes</h2>
-        <small>Confirmed by the transport system</small>
+        <small>
+          {sample
+            ? "Illustrative sample outcomes"
+            : "Confirmed by the transport system"}
+        </small>
         {["reattempt", "address", "payment-mode", "rto"].map((action) => (
           <div className="outcome" key={action}>
             {label(action)}

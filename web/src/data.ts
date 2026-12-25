@@ -16,12 +16,16 @@ export type Item = {
   resolution_seconds: number | null;
   replied: boolean;
   uncertain: boolean;
+  stale_write?: boolean;
   updated: string;
   created: string;
   reminder_sent: boolean;
   last_direction: string;
 };
-export type Queue = { items: Item[] };
+export type Queue = {
+  items: Item[];
+  traffic?: { requests: number; limited: number; failures: number };
+};
 export const languages: Record<string, string> = {
   en: "English",
   hi: "Hindi",
@@ -70,7 +74,8 @@ export const label = (s: string) =>
   labels[s] || s.replace("minilm_", "MiniLM · ").replaceAll("_", " ");
 export const isOpen = (s: string) =>
   ["waiting", "active", "confirming"].includes(s);
-export const needsReview = (x: Item) => x.uncertain || x.status === "human";
+export const needsReview = (x: Item) =>
+  x.uncertain || !!x.stale_write || x.status === "human";
 export const overdue = (x: Item) =>
   (isOpen(x.status) || x.status === "human") &&
   Date.now() - Date.parse(x.created) >= 7200000;
