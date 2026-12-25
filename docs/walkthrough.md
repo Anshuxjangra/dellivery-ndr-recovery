@@ -19,6 +19,8 @@ Choose **Walkthrough → Lost response**. Pause when the customer changes their 
 
 ## Minutes 7–12 · Defend one correct write
 
+Switch the courier response from a matching read to a conflicting slot and then to a denied read. Use **Show outcome** each time. Explain why all three cases send one write, while only the matching read supports a success message. In **Queue → Priority**, show where a desk agent would investigate an uncertain write.
+
 Draw the two transaction boundaries from memory. First record the approved payload and PENDING state. Then call the TMS. Finally record commitment or uncertainty with the related event. The conversation lock spans these steps on a dedicated connection.
 
 | Interview question | Point to demonstrate |

@@ -12,13 +12,32 @@
 
 [Explore the sample desk](https://dellivery-ndr-recovery.onrender.com/) without credentials. The 12 fictional shipments and their metrics are illustrative. Choose **Try a conversation** and send “Can I pay online?” followed by “yes”. Practice uses the same decision engine with a simulated result. Only PIN 110016 is enabled in practice. Use fictional inputs. Messages go to the server for processing and the browser holds encrypted conversation state in memory. Practice never calls the TMS or populates the live queue.
 
-**Ops sign in** opens the authenticated workspace. Search by AWB or brand with `/`. **Needs review** prioritizes uncertain writes and older handoffs. **Open >2h** uses elapsed time since ingestion. **Verify** checks existing TMS records without submitting a new booking. Metrics reflect the selected filters. Rescues count recovery actions pending actual delivery.
+**Ops sign in** opens the authenticated workspace. Search by AWB or brand with `/`. **Needs review** shows handoffs, uncertain writes and delayed writes. **Open >2h** uses elapsed time since ingestion. **Verify** checks existing TMS records without submitting a new booking. Metrics reflect the selected filters. Rescues count recovery actions pending actual delivery.
 
 [Try the local AI example](https://dellivery-ndr-recovery.onrender.com/?demo=intent) to see a debit-card request become a confirmation question. The video covers the first four cases.
 
 The guided demo needs no credentials. Select **Lost response** and press **Play**. A customer moves a delivery from morning to evening. Watch the write counter when the response disappears. The other examples show Hindi address repair, a Tamil prepaid request and English opt-out. Each uses fixed sample data with an in-memory transport and the application's decision and write logic. The PIN result in the example is simulated. These cases are isolated from the live queue.
 
 A FastAPI and PostgreSQL pilot for failed COD deliveries. The React desk and customer chat are served on the same origin. [Discovery and rollout criteria](docs/discovery.md) cover the desk workflow, economics and incident response.
+
+## Try a lost booking response
+
+Open the [interactive walkthrough](https://dellivery-ndr-recovery.onrender.com/?demo=1). In **Lost response**, select a simulated courier response and choose **Show outcome**. The same conversation runs through the application’s TMS write policy using an in-memory transport. The customer corrects morning to evening before confirming.
+
+| Courier response | Write calls | Verification reads | Result |
+|---|---:|---:|---|
+| Acknowledged | 1 | 0 | Confirm the evening booking |
+| Response lost, slot matches | 1 | 1 | Confirm the saved slot |
+| Response lost, morning found | 1 | 1 | Route to dispatch without overwriting the conflicting slot |
+| Response lost, read denied | 1 | 1 | Route to the desk without promising success |
+
+The simulated counter measures outbound attempts. Use **Play** to inspect the approval and the verification step. The simulation never calls the sandbox or writes to the live ledger.
+
+## Operations tools
+
+- **Priority** orders uncertain writes, pending writes older than two minutes, outstanding customer replies with the desk, remaining handoffs and open cases older than two hours. Within each group the oldest update goes first. This is a triage rule, not a predicted RTO probability.
+- **Insights** groups the current selection by brand, language or failure reason. Open a row to see matching shipments. **Export CSV** includes the group label and aggregate counts and rates. It omits AWBs, conversation IDs, addresses and chat text. Treat small groups and brand names as internal information.
+- The authenticated desk shows queue connectivity and observed TMS traffic for the current server process across tenants, even when the queue is filtered. It retains the last 500 requests within 15 minutes and resets on restart. Failures count timeouts, transport errors and HTTP 5xx. Rate limits count HTTP 429. A quiet period gives no evidence of TMS availability. No synthetic probes consume courier quota.
 
 ## Reviewer access and test logins
 
@@ -114,6 +133,8 @@ A repeated start reuses the thread. Suppressed turns return an empty messages ar
 - Optional shell setting `BRANDS='{"Example":{"greeting":"Namaste","languages":["hi","en"],"actions":["address","reattempt"]}}'` controls opening tone, languages and allowed actions. Use reviewed greetings. Unsupported requests go to the desk. Opt-out always wins.
 
 ## Checks
+
+[GitHub Actions](.github/workflows/checks.yml) runs static checks, the backend suite against disposable PostgreSQL, the intent diagnostic, dashboard tests and the Vite build. It uses no production credentials. Run `node --test web/test/*.mjs` with Node 24 for the desktop logic tests. The supplied customer pack stays outside Git and is evaluated locally.
 
 ```sh
 .venv/bin/mypy app
