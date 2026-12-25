@@ -2,15 +2,6 @@
   max-width: 1320px;
   padding-bottom: 36px;
 }
-.demo nav {
-  justify-content: space-between;
-  border-bottom: 1px solid #d9e6e4;
-  font-size: 14px;
-}
-.demo nav a {
-  font-weight: 600;
-  text-decoration: none;
-}
 .demoLead,
 .sample footer,
 .count {
@@ -176,8 +167,4 @@
 .scenarios button {
   width: 100%;
   display: block;
-}
-.demo nav {
-  padding: 12px;
-  border-radius: 12px;
 }

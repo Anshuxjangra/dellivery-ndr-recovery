@@ -33,7 +33,7 @@ const cases = [
     "The customer mentions a debit card without saying prepaid. MiniLM interprets the request. Only an explicit yes can trigger the change.",
   ],
 ];
-export function Demo() {
+export function Demo({ active }: { active: boolean }) {
   const [selected, choose] = useState(
       new URLSearchParams(location.search).get("demo") === "intent" ? 4 : 0,
     ),
@@ -67,19 +67,13 @@ export function Demo() {
   }, [selected]);
   useEffect(() => {
     if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
-    if (end) play(false);
-    if (!playing || end) return;
+    if (!active || end) play(false);
+    if (!active || !playing || end) return;
     const timer = setTimeout(() => jump((n) => n + 1), 2300);
     return () => clearTimeout(timer);
-  }, [playing, step, end]);
+  }, [active, playing, step, end]);
   return (
-    <main className="demo">
-      <nav>
-        <strong>
-          Dellivery<span>.</span>
-        </strong>
-        <a href="/">Ops sign in ↗</a>
-      </nav>
+    <main className="demo" hidden={!active}>
       <div className="demoLead">
         <div>
           <small>GUIDED WALKTHROUGH</small>

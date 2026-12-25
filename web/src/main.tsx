@@ -101,20 +101,30 @@ function Desk({
   const [modal, show] = useState(!live && params.has("login") ? "login" : ""),
     [selected, pick] = useState(""),
     [detail, enter] = useState(false),
-    [insights, tab] = useState(false),
+    [view, tab] = useState<"queue" | "insights" | "tour">(
+      params.has("demo") ? "tour" : "queue",
+    ),
+    [visited, visit] = useState(params.has("demo")),
     [limit, more] = useState(40);
+  const insights = view === "insights";
+  const tour = view === "tour";
   const [filters, set] = useState<Record<string, string>>({});
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!modal && e.key === "/" && !(e.target instanceof HTMLInputElement)) {
+      if (
+        !tour &&
+        !modal &&
+        e.key === "/" &&
+        !(e.target instanceof HTMLInputElement)
+      ) {
         e.preventDefault();
         search.current?.focus();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
+  }, [modal, tour]);
   function change(k = "", v = "") {
     set(k ? { ...filters, [k]: v } : {});
     pick("");
@@ -159,18 +169,24 @@ function Desk({
       <nav>
         <Brand />
         <div className="tabs">
-          <button aria-pressed={!insights} onClick={() => tab(false)}>
+          <button aria-pressed={view === "queue"} onClick={() => tab("queue")}>
             <Inbox />
             Queue
           </button>
-          <button aria-pressed={insights} onClick={() => tab(true)}>
+          <button aria-pressed={insights} onClick={() => tab("insights")}>
             <ChartNoAxesCombined />
             Insights
           </button>
-          <a href="/?demo=1" target="_blank" rel="noreferrer">
+          <button
+            aria-pressed={tour}
+            onClick={() => {
+              visit(true);
+              tab("tour");
+            }}
+          >
             <PlayCircle />
             Walkthrough
-          </a>
+          </button>
         </div>
         <span className={"pill " + (live && !error ? "resolved" : "waiting")}>
           {live
@@ -191,7 +207,8 @@ function Desk({
           </button>
         )}
       </nav>
-      <main>
+      {visited && <Demo active={tour} />}
+      <main hidden={tour}>
         <div className="row heading">
           <div>
             <h1>{insights ? "Recovery insights" : "Recovery desk"}</h1>
@@ -275,75 +292,82 @@ function Desk({
               ),
           )}
         </div>
-        {insights ? (
+        <div hidden={!insights}>
           <Insights
             items={rows}
             select={(k, v) => {
               change(k, v);
-              tab(false);
+              tab("queue");
             }}
           />
-        ) : !item ? (
-          <section className="empty">
-            <Inbox />
-            <h2>
-              {data.items.length ? "No matching shipments" : "No shipments yet"}
-            </h2>
-            <button
-              onClick={() => (data.items.length ? change() : show("import"))}
-            >
-              {data.items.length ? "Clear filters" : "Open shipment"}
-            </button>
-          </section>
-        ) : (
-          <div className={"board " + (detail ? "detail" : "")}>
-            <section className="queue" aria-label="Shipment queue">
-              {rows.slice(0, limit).map((x) => (
-                <button
-                  key={x.id}
-                  aria-pressed={item.id === x.id}
-                  onClick={() => {
-                    pick(x.id);
-                    enter(true);
-                  }}
-                >
-                  <div className="row">
-                    <b>{x.awb}</b>
-                    <small>{age(x.updated)} ago</small>
-                  </div>
-                  <div className="row">
-                    <span>{x.brand}</span>
-                    <span
-                      className={"pill " + (x.uncertain ? "human" : x.status)}
-                    >
-                      {label(x.uncertain ? "uncertain" : x.status)}
-                    </span>
-                  </div>
-                  <small>
-                    {label(x.reason)} · {label(x.language)}{" "}
-                    {x.status === "human" &&
-                      x.last_direction === "inbound_received" && (
-                        <b> · Reply due</b>
-                      )}
-                  </small>
-                </button>
-              ))}
-              {rows.length > limit && (
-                <button onClick={() => more(limit + 40)}>Load more</button>
-              )}
+        </div>
+        <div hidden={insights}>
+          {!item ? (
+            <section className="empty">
+              <Inbox />
+              <h2>
+                {data.items.length
+                  ? "No matching shipments"
+                  : "No shipments yet"}
+              </h2>
+              <button
+                onClick={() => (data.items.length ? change() : show("import"))}
+              >
+                {data.items.length ? "Clear filters" : "Open shipment"}
+              </button>
             </section>
-            <Conversation
-              key={item.id}
-              id={item.id}
-              item={item}
-              token={token}
-              fixture={live ? undefined : samples.find((x) => x.id === item.id)}
-              refresh={() => load()}
-              back={() => enter(false)}
-              practice={() => show("practice")}
-            />
-          </div>
-        )}
+          ) : (
+            <div className={"board " + (detail ? "detail" : "")}>
+              <section className="queue" aria-label="Shipment queue">
+                {rows.slice(0, limit).map((x) => (
+                  <button
+                    key={x.id}
+                    aria-pressed={item.id === x.id}
+                    onClick={() => {
+                      pick(x.id);
+                      enter(true);
+                    }}
+                  >
+                    <div className="row">
+                      <b>{x.awb}</b>
+                      <small>{age(x.updated)} ago</small>
+                    </div>
+                    <div className="row">
+                      <span>{x.brand}</span>
+                      <span
+                        className={"pill " + (x.uncertain ? "human" : x.status)}
+                      >
+                        {label(x.uncertain ? "uncertain" : x.status)}
+                      </span>
+                    </div>
+                    <small>
+                      {label(x.reason)} · {label(x.language)}{" "}
+                      {x.status === "human" &&
+                        x.last_direction === "inbound_received" && (
+                          <b> · Reply due</b>
+                        )}
+                    </small>
+                  </button>
+                ))}
+                {rows.length > limit && (
+                  <button onClick={() => more(limit + 40)}>Load more</button>
+                )}
+              </section>
+              <Conversation
+                key={item.id}
+                id={item.id}
+                item={item}
+                token={token}
+                fixture={
+                  live ? undefined : samples.find((x) => x.id === item.id)
+                }
+                refresh={() => load()}
+                back={() => enter(false)}
+                practice={() => show("practice")}
+              />
+            </div>
+          )}
+        </div>
       </main>
       {modal && (
         <Modal
@@ -365,7 +389,7 @@ function Desk({
                 change();
                 pick(id);
                 enter(true);
-                tab(false);
+                tab("queue");
                 close();
               }}
             />
@@ -394,9 +418,7 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  params.has("demo") ? (
-    <Demo />
-  ) : chat ? (
+  chat ? (
     <div className="phone">
       <Conversation id={chat} />
     </div>
