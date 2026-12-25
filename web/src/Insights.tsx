@@ -1,30 +1,5 @@
+import { label, type Item } from "./data";
 import { useState } from "react";
-export type Item = {
-  id: string;
-  awb: string;
-  brand: string;
-  reason: string;
-  status: string;
-  language: string;
-  outcome: string | null;
-  resolution_seconds: number | null;
-  replied: boolean;
-  uncertain: boolean;
-};
-const labels: Record<string, string> = {
-  CUSTOMER_NOT_REACHABLE: "Unreachable",
-  ADDRESS_ISSUE: "Address issue",
-  CUSTOMER_REFUSED: "Refused",
-  COD_NOT_READY: "Cash unavailable",
-  FUTURE_DELIVERY_REQUESTED: "Future delivery",
-  CUSTOMER_NOT_ORDERED: "Disputed order",
-  reattempt: "Re-attempt",
-  address: "Address change",
-  "payment-mode": "Prepaid request",
-  rto: "Return to origin",
-};
-export const label = (s: string) =>
-  labels[s] || s.toLowerCase().replaceAll("_", " ");
 const money = (v: number) =>
   v.toLocaleString("en-IN", {
     style: "currency",

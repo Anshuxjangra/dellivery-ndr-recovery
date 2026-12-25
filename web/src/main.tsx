@@ -1,452 +1,406 @@
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  Inbox,
+  ChartNoAxesCombined,
+  PlayCircle,
+  Search,
+  Clock3,
+  MessageCircle,
+  CheckCheck,
+  PackageCheck,
+  FlaskConical,
+  LogOut,
+  Plus,
+  LogIn,
+  X,
+} from "lucide-react";
+import "@fontsource-variable/inter";
 import "./style.css";
+import "./tour.css";
 import { Demo } from "./Demo";
-import { Insights, label, summary, type Item } from "./Insights";
-type Entry = { event: string; at: string; body?: string };
-type Thread = { events: Entry[]; status: string };
+import { Insights, summary } from "./Insights";
+import { Brand, Login, Practice, ImportCase, Modal } from "./Shell";
+import { Conversation, useFeed } from "./Conversation";
+import {
+  label,
+  age,
+  needsReview,
+  overdue,
+  time,
+  type Item,
+  type Queue,
+} from "./data";
+import { samples } from "./samples";
+const params = new URLSearchParams(location.search);
 const chat = location.hash.startsWith("#chat/") ? location.hash.slice(6) : "";
-const human = (s: string) =>
-  s.startsWith("minilm_")
-    ? "MiniLM · " + s.slice(7).replaceAll("-", " ")
-    : s.toLowerCase().replaceAll("_", " ");
-const time = (s: string) =>
-  new Date(s).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-async function api(path: string, key: string, body?: object) {
-  const r = await fetch("/api/" + path, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(key ? { Authorization: "Bearer " + key } : {}),
-    },
-    method: body ? "POST" : "GET",
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(240000),
-  });
-  if (!r.ok)
-    throw Error(
-      r.status === 401
-        ? "Check your access token."
-        : "Unable to complete request. Check the timeline before retrying.",
-    );
-  return r.json();
-}
-function Conversation({
-  id,
-  token,
-  refresh,
-  item,
-}: {
-  item?: Item;
-  id: string;
-  token: string;
-  refresh?: () => void;
-}) {
-  const [data, set] = useState<Thread>({ events: [], status: "" }),
-    [value, input] = useState(""),
-    [error, warn] = useState(""),
-    [busy, wait] = useState(false);
-  const [reviewNote, report] = useState("");
-  const bottom = useRef<HTMLDivElement>(null);
-  const path = chat ? "chat/" + id : "ops/threads/" + id;
-  async function load() {
-    try {
-      set(await api(path, token));
-    } catch (e) {
-      warn(String(e));
-    }
-  }
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, 4000);
-    return () => clearInterval(timer);
-  }, [id]);
-  useEffect(() => {
-    const stream = bottom.current?.parentElement;
-    if (stream) stream.scrollTop = stream.scrollHeight;
-  }, [data.events.length]);
-  async function verify() {
-    wait(true);
-    try {
-      const result = await api(path + "/verify", token, {});
-      report(
-        result.remaining
-          ? "No match. Escalate to dispatch before making changes."
-          : "Verified against the TMS.",
-      );
-      await load();
-      refresh?.();
-    } catch {
-      report("Verification unavailable. No booking was sent.");
-    } finally {
-      wait(false);
-    }
-  }
-  async function submit(send = false) {
-    warn("");
-    wait(true);
-    try {
-      await api(
-        path + (send ? "/messages" : "/takeover"),
-        token,
-        send ? { text: value } : {},
-      );
-      input("");
-      await load();
-      refresh?.();
-    } catch (e) {
-      warn(String(e));
-    } finally {
-      wait(false);
-    }
-  }
-  const open = ["waiting", "active", "confirming"].includes(data.status);
+const fields = ["status", "reason", "brand", "language"] as const;
+function Cards({ items }: { items: Item[] }) {
+  const { metrics: m, recovered, resolved } = summary(items);
+  const times = resolved
+    .map((x) => x.resolution_seconds!)
+    .sort((a, b) => a - b);
+  const median =
+    (times[Math.floor(times.length / 2)] +
+      times[Math.ceil(times.length / 2) - 1]) /
+    120;
+  const cards = [
+    [
+      "Contacted",
+      m.contacted,
+      items.filter((x) => x.replied).length + " replied",
+      MessageCircle,
+    ],
+    [
+      "Resolved",
+      m.resolved,
+      items.filter(needsReview).length + " need review",
+      CheckCheck,
+    ],
+    ["Rescued", m.rescued_pct, recovered + " recovery actions", PackageCheck],
+    [
+      "Avg. resolution",
+      m.avg_time_to_resolve,
+      times.length ? "Median " + Math.round(median) + " min" : "No resolutions",
+      Clock3,
+    ],
+  ] as const;
   return (
-    <div className="split">
-      <section className="conversation">
-        <header>
+    <div className="metrics">
+      {cards.map(([title, n, detail, Icon]) => (
+        <section key={title}>
+          <span className="tile">
+            <Icon />
+          </span>
           <div>
-            <b>{chat ? "Dellivery" : "Conversation"}</b>
-            <small>{chat ? "Delivery support" : human(data.status)}</small>
+            <small>{title}</small>
+            <strong>{n}</strong>
+            <small>{detail}</small>
           </div>
-          {!chat && (
-            <>
-              <a href={"/#chat/" + id} target="_blank" rel="noreferrer">
-                Open chat ↗
-              </a>
-              <button disabled={!open || busy} onClick={() => submit()}>
-                Take over
-              </button>
-            </>
-          )}
-        </header>
-        {item && (
-          <div className="threadInfo">
-            <b>{item.brand}</b> · {item.awb} · {label(item.reason)}
-            {item.outcome && " · " + label(item.outcome)}
-          </div>
-        )}
-        {item?.uncertain && (
-          <div className="verify">
-            Unconfirmed TMS write{" "}
-            <button type="button" disabled={busy} onClick={verify}>
-              Verify only
-            </button>
-          </div>
-        )}
-        {reviewNote && (
-          <div role="status" className="threadInfo">
-            {reviewNote}
-          </div>
-        )}
-        <div className="stream" role="log">
-          {data.events
-            .filter((e) =>
-              ["inbound_received", "outbound_sent"].includes(e.event),
-            )
-            .map((e, i) => (
-              <div
-                key={i}
-                className={
-                  "bubble " +
-                  ((e.event === "inbound_received") === !!chat ? "own" : "")
-                }
-              >
-                {e.body}
-                <small>{time(e.at)}</small>
-              </div>
-            ))}
-          <div ref={bottom} />
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {chat || data.status === "human" ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit(true);
-            }}
-          >
-            <input
-              aria-label="Message"
-              disabled={busy || data.status === "opted_out"}
-              value={value}
-              maxLength={1200}
-              onChange={(e) => input(e.target.value)}
-              placeholder={
-                data.status === "opted_out"
-                  ? "Opted out"
-                  : chat
-                    ? "Type a message"
-                    : "Reply as desk agent"
-              }
-            />
-            <button disabled={busy || !value.trim()}>Send</button>
-          </form>
-        ) : (
-          <footer>
-            {data.status === "human"
-              ? "Desk owns this case · automated replies paused"
-              : open
-                ? "Automation active · takeover pauses replies"
-                : "Automation paused"}
-          </footer>
-        )}
-      </section>
-      {!chat && (
-        <aside>
-          <header>
-            <b>Timeline</b>
-          </header>
-          <div className="track">
-            {data.events.map((e, i) => (
-              <div key={i}>
-                <small>{time(e.at)}</small>
-                {human(e.event)}
-                {e.body &&
-                  !["inbound_received", "outbound_sent"].includes(e.event) && (
-                    <small>{e.body}</small>
-                  )}
-              </div>
-            ))}
-          </div>
-        </aside>
-      )}
+        </section>
+      ))}
     </div>
   );
 }
-const filters = ["status", "reason", "brand", "language"] as const;
-function Desk() {
-  const [token, auth] = useState(""),
-    [draft, edit] = useState(""),
-    [error, warn] = useState(""),
-    [list, set] = useState<Item[]>([]),
-    [analytics, show] = useState(false),
-    [review, flag] = useState(""),
-    [lastSync, sync] = useState(""),
-    [selected, pick] = useState(""),
-    [q, search] = useState(""),
-    [f, filter] = useState<Record<string, string>>({});
-  async function load(key: string) {
-    try {
-      const d = await api("ops/queue", key);
-      set(d.items);
-      pick((prev) => prev || d.items[0]?.id || "");
-      sync(time(new Date().toISOString()));
-      auth(key);
-      edit("");
-      warn("");
-    } catch (e) {
-      warn(String(e));
-    }
-  }
-  useEffect(() => {
-    if (token) {
-      const timer = setInterval(() => load(token), 8000);
-      return () => clearInterval(timer);
-    }
-  }, [token]);
-  if (!token)
-    return (
-      <main className="login">
-        <strong>
-          Dellivery<span>.</span>
-        </strong>
-        <h1>Recovery desk</h1>
-        <p>
-          Review failed deliveries, follow customer replies and take over a
-          case.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            load(draft);
-          }}
-        >
-          <input
-            type="password"
-            aria-label="Access token"
-            placeholder="Ops access token"
-            value={draft}
-            onChange={(e) => edit(e.target.value)}
-          />
-          <button>Sign in</button>
-        </form>
-        {error && <p role="alert">{error}</p>}
-        <div className="demoLink">
-          <small>Exploring the pilot?</small>
-          <a href="/?demo=1">Try five sample conversations →</a>
-          <small>No sign-in or customer data needed.</small>
-        </div>
-      </main>
-    );
-  const matches = list.filter(
-    (x) =>
-      (!review || x.uncertain) &&
-      filters.every((k) => !f[k] || f[k] === x[k]) &&
-      x.awb.toLowerCase().includes(q.toLowerCase()),
+function Desk({
+  token,
+  initial,
+  session,
+}: {
+  token: string;
+  initial: Queue;
+  session: (key: string, q: Queue) => void;
+}) {
+  const live = !!token;
+  const { data, error, load, stamp } = useFeed<Queue>(
+    live ? "ops/queue" : "",
+    token,
+    initial,
+    12000,
   );
-  const current = matches.find((x) => x.id === selected) || matches[0];
-  const { metrics } = summary(matches);
-  function select(key: string, value: string) {
-    if (key === "review") flag(value);
-    else filter({ ...f, [key]: value });
+  const [modal, show] = useState(!live && params.has("login") ? "login" : ""),
+    [selected, pick] = useState(""),
+    [detail, enter] = useState(false),
+    [insights, tab] = useState(false),
+    [limit, more] = useState(40);
+  const [filters, set] = useState<Record<string, string>>({});
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!modal && e.key === "/" && !(e.target instanceof HTMLInputElement)) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [modal]);
+  function change(k = "", v = "") {
+    set(k ? { ...filters, [k]: v } : {});
     pick("");
-    show(false);
+    enter(false);
+    more(40);
   }
-
+  const base = data.items.filter(
+    (x) =>
+      fields.every((k) => !filters[k] || x[k] === filters[k]) &&
+      [x.awb, x.brand].some((y) =>
+        y.toLowerCase().includes(filters.q?.trim().toLowerCase() || ""),
+      ),
+  );
+  const queues = [
+    ["", "All", base],
+    [
+      "review",
+      "Needs review",
+      base
+        .filter(needsReview)
+        .sort(
+          (a, b) =>
+            Number(b.uncertain) - Number(a.uncertain) ||
+            Number(overdue(b)) - Number(overdue(a)) ||
+            Date.parse(a.updated) - Date.parse(b.updated),
+        ),
+    ],
+    ["late", "Open >2h", base.filter(overdue)],
+    ["uncertain", "Verify", base.filter((x) => x.uncertain)],
+  ] as const;
+  const rows = queues.find(([k]) => k === (filters.review || ""))![2];
+  const item = rows.find((x) => x.id === selected) || rows[0];
+  useEffect(() => {
+    if (item?.id !== selected) {
+      pick(item?.id || "");
+      enter(false);
+    }
+  }, [item?.id, selected]);
+  const close = () => show("");
   return (
-    <main>
+    <>
       <nav>
-        <strong>
-          Dellivery<span>.</span>
-        </strong>{" "}
+        <Brand />
         <div className="tabs">
-          <button aria-pressed={!analytics} onClick={() => show(false)}>
+          <button aria-pressed={!insights} onClick={() => tab(false)}>
+            <Inbox />
             Queue
           </button>
-          <button aria-pressed={analytics} onClick={() => show(true)}>
+          <button aria-pressed={insights} onClick={() => tab(true)}>
+            <ChartNoAxesCombined />
             Insights
           </button>
+          <a href="/?demo=1" target="_blank" rel="noreferrer">
+            <PlayCircle />
+            Walkthrough
+          </a>
         </div>
-        <em>{error ? "Disconnected" : "● Updated " + lastSync}</em>
-        <button onClick={() => location.reload()}>Sign out</button>
+        <span className={"pill " + (live && !error ? "resolved" : "waiting")}>
+          {live
+            ? error
+              ? "Offline"
+              : "Live · " + time(new Date(stamp).toISOString()) + " IST"
+            : "Sample data"}
+        </span>
+        {live ? (
+          <button onClick={() => session("", { items: samples })}>
+            <LogOut />
+            Sign out
+          </button>
+        ) : (
+          <button onClick={() => show("login")}>
+            <LogIn />
+            Ops sign in
+          </button>
+        )}
       </nav>
-      {error && <p role="alert">{error}</p>}
-      <div className="metrics">
-        {[
-          "Contacted",
-          "Resolved",
-          "Rescued · provisional",
-          "Avg. resolution",
-        ].map((k, i) => (
-          <div key={k}>
-            {k}
-            <b>
-              {
-                [
-                  metrics.contacted?.toLocaleString(),
-                  metrics.resolved,
-                  metrics.rescued_pct,
-                  metrics.avg_time_to_resolve,
-                ][i]
-              }
-            </b>
+      <main>
+        <div className="row heading">
+          <div>
+            <h1>{insights ? "Recovery insights" : "Recovery desk"}</h1>
+            <p>
+              {live
+                ? "Non-delivery reports · Times in IST"
+                : "Explore fictional shipments or start a private practice chat."}
+            </p>
           </div>
-        ))}
-      </div>
-      <div className="filters">
-        <input
-          placeholder="Search AWB"
-          aria-label="Search AWB"
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        {filters.map((k) => (
-          <select
-            key={k}
-            aria-label={k}
-            value={f[k] || ""}
-            onChange={(e) => filter({ ...f, [k]: e.target.value })}
+          <button
+            className="primary"
+            onClick={() => show(live ? "import" : "practice")}
           >
-            <option value="">
-              All {k === "status" ? "statuses" : k + "s"}
-            </option>
-            {[...new Set(list.map((x) => x[k]))].sort().map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
-            ))}
-          </select>
-        ))}
-        <button
-          className="reset"
-          onClick={() => {
-            filter({});
-            flag("");
-            search("");
-            pick("");
-          }}
-        >
-          Clear filters
-        </button>
-      </div>
-      {review && (
-        <button className="review" onClick={() => flag("")}>
-          Uncertain writes ×
-        </button>
-      )}
-      {analytics ? (
-        <Insights
-          items={matches}
-          select={select}
-          key={JSON.stringify([q, f, review])}
-        />
-      ) : (
-        <div className="board">
-          <section className="queue">
-            <header>
-              <b>Shipment queue</b>
-              <small>{matches.length}</small>
-            </header>
-            <div>
-              {matches.map((x) => (
-                <button
-                  className={x === current ? "selected" : ""}
-                  key={x.id}
-                  onClick={() => pick(x.id)}
-                >
-                  <small>
-                    {x.awb} · {x.language}
-                  </small>
-                  <b>{x.brand}</b>
-                  <i data-status={x.uncertain ? "uncertain" : x.status}>
-                    {x.uncertain ? "Verify write" : human(x.status)}
-                  </i>
-                  <small>{label(x.reason)}</small>
-                </button>
-              ))}
-            </div>
-          </section>
-          {current ? (
-            <Conversation
-              key={current.id}
-              id={current.id}
-              token={token}
-              item={current}
-              refresh={() => load(token)}
+            {live ? (
+              <>
+                <Plus />
+                Open shipment
+              </>
+            ) : (
+              <>
+                <FlaskConical />
+                Try a conversation
+              </>
+            )}
+          </button>
+        </div>
+        {error && (
+          <p role="alert">
+            Showing last available queue. {error}{" "}
+            <button onClick={() => load()}>Refresh</button>
+          </p>
+        )}
+        <Cards items={rows} />
+        <div className="filters">
+          <div className="field">
+            <Search />
+            <input
+              ref={search}
+              placeholder="Search AWB or brand"
+              aria-label="Search AWB or brand"
+              value={filters.q || ""}
+              onChange={(e) => change("q", e.target.value)}
             />
-          ) : (
-            <section className="empty">
-              <h2>
-                {list.length
-                  ? "No matching shipments"
-                  : "Waiting for shipments"}
-              </h2>
-              <p>
-                {list.length
-                  ? "Try clearing the filters or checking the AWB."
-                  : "Threads appear here after ingestion or an evaluation request."}
-              </p>
-              <a href="/?demo=1" target="_blank" rel="noreferrer">
-                Explore sample conversations ↗
-              </a>
-            </section>
+            <kbd>/</kbd>
+          </div>
+          {fields.map((k) => (
+            <select
+              aria-label={k}
+              key={k}
+              value={filters[k] || ""}
+              onChange={(e) => change(k, e.target.value)}
+            >
+              <option value="">
+                All {k === "status" ? "statuses" : k + "s"}
+              </option>
+              {[...new Set(data.items.map((x) => x[k]))].sort().map((v) => (
+                <option key={v} value={v}>
+                  {k === "brand" ? v : label(v)}
+                </option>
+              ))}
+            </select>
+          ))}
+          {Object.values(filters).some(Boolean) && (
+            <button onClick={() => change()}>
+              <X />
+              Clear
+            </button>
           )}
         </div>
+        <div className="segments">
+          {queues.map(
+            ([k, title, list]) =>
+              (k !== "uncertain" || list.length || filters.review === k) && (
+                <button
+                  key={k}
+                  aria-pressed={(filters.review || "") === k}
+                  onClick={() => change("review", k)}
+                >
+                  {title} <b>{list.length}</b>
+                </button>
+              ),
+          )}
+        </div>
+        {insights ? (
+          <Insights
+            items={rows}
+            select={(k, v) => {
+              change(k, v);
+              tab(false);
+            }}
+          />
+        ) : !item ? (
+          <section className="empty">
+            <Inbox />
+            <h2>
+              {data.items.length ? "No matching shipments" : "No shipments yet"}
+            </h2>
+            <button
+              onClick={() => (data.items.length ? change() : show("import"))}
+            >
+              {data.items.length ? "Clear filters" : "Open shipment"}
+            </button>
+          </section>
+        ) : (
+          <div className={"board " + (detail ? "detail" : "")}>
+            <section className="queue" aria-label="Shipment queue">
+              {rows.slice(0, limit).map((x) => (
+                <button
+                  key={x.id}
+                  aria-pressed={item.id === x.id}
+                  onClick={() => {
+                    pick(x.id);
+                    enter(true);
+                  }}
+                >
+                  <div className="row">
+                    <b>{x.awb}</b>
+                    <small>{age(x.updated)} ago</small>
+                  </div>
+                  <div className="row">
+                    <span>{x.brand}</span>
+                    <span
+                      className={"pill " + (x.uncertain ? "human" : x.status)}
+                    >
+                      {label(x.uncertain ? "uncertain" : x.status)}
+                    </span>
+                  </div>
+                  <small>
+                    {label(x.reason)} · {label(x.language)}{" "}
+                    {x.status === "human" &&
+                      x.last_direction === "inbound_received" && (
+                        <b> · Reply due</b>
+                      )}
+                  </small>
+                </button>
+              ))}
+              {rows.length > limit && (
+                <button onClick={() => more(limit + 40)}>Load more</button>
+              )}
+            </section>
+            <Conversation
+              key={item.id}
+              id={item.id}
+              item={item}
+              token={token}
+              fixture={live ? undefined : samples.find((x) => x.id === item.id)}
+              refresh={() => load()}
+              back={() => enter(false)}
+              practice={() => show("practice")}
+            />
+          </div>
+        )}
+      </main>
+      {modal && (
+        <Modal
+          title={
+            modal === "login"
+              ? "Ops sign in"
+              : modal === "import"
+                ? "Open shipment"
+                : "Practice conversation"
+          }
+          close={close}
+        >
+          {modal === "login" ? (
+            <Login done={session} />
+          ) : modal === "import" ? (
+            <ImportCase
+              done={async (id) => {
+                await load();
+                change();
+                pick(id);
+                enter(true);
+                tab(false);
+                close();
+              }}
+            />
+          ) : (
+            <Practice
+              initial={item?.language || "en"}
+              reason={item?.reason || "CUSTOMER_NOT_REACHABLE"}
+            />
+          )}
+        </Modal>
       )}
-    </main>
+    </>
+  );
+}
+function App() {
+  const [session, set] = useState({
+    token: "",
+    initial: { items: samples } as Queue,
+  });
+  return (
+    <Desk
+      key={session.token ? "live" : "sample"}
+      {...session}
+      session={(token, initial) => set({ token, initial })}
+    />
   );
 }
 createRoot(document.getElementById("root")!).render(
-  new URLSearchParams(location.search).has("demo") ? (
+  params.has("demo") ? (
     <Demo />
   ) : chat ? (
     <div className="phone">
-      <Conversation id={chat} token="" />
+      <Conversation id={chat} />
     </div>
   ) : (
-    <Desk />
+    <App />
   ),
 );

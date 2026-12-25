@@ -8,7 +8,11 @@
 2. If the request times out or returns HTTP 502, 503 or 504, wait 5 seconds and retry **only the health check** for up to 120 seconds total. Proceed when HTTP 200 returns JSON with `"status":"ok"`. If the service stays unavailable, report the failure.
 3. Run the [evaluation requests](#evaluation-contract) unchanged. Avoid blindly replaying a timed-out message POST because it may already have advanced the conversation.
 
-[Open guided demo](https://dellivery-ndr-recovery.onrender.com/?demo=1) · [Watch the 75-second walkthrough](https://raw.githubusercontent.com/Anshuxjangra/dellivery-ndr-recovery/main/docs/walkthrough.mp4) · [Ops sign-in](https://dellivery-ndr-recovery.onrender.com/) · [Release status](https://dellivery-ndr-recovery.onrender.com/health)
+[Open guided demo](https://dellivery-ndr-recovery.onrender.com/?demo=1) · [Watch the 75-second walkthrough](https://raw.githubusercontent.com/Anshuxjangra/dellivery-ndr-recovery/main/docs/walkthrough.mp4) · [Ops sign-in](https://dellivery-ndr-recovery.onrender.com/?login=1) · [Release status](https://dellivery-ndr-recovery.onrender.com/health)
+
+[Explore the sample desk](https://dellivery-ndr-recovery.onrender.com/) without credentials. The 12 fictional shipments and their metrics are illustrative. Choose **Try a conversation** and send “Can I pay online?” followed by “yes”. Practice uses the same decision engine with a simulated result. Only PIN 110016 is enabled in practice. Use fictional inputs. Messages go to the server for processing and the browser holds encrypted conversation state in memory. Practice never calls the TMS or populates the live queue.
+
+**Ops sign in** opens the authenticated workspace. Search by AWB or brand with `/`. **Needs review** prioritizes uncertain writes and older handoffs. **Open >2h** uses elapsed time since ingestion. **Verify** checks existing TMS records without submitting a new booking. Metrics reflect the selected filters. Rescues count recovery actions pending actual delivery.
 
 [Try the local AI example](https://dellivery-ndr-recovery.onrender.com/?demo=intent) to see a debit-card request become a confirmation question. The video covers the first four cases.
 
