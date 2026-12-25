@@ -6,7 +6,10 @@ import { Insights, label, summary, type Item } from "./Insights";
 type Entry = { event: string; at: string; body?: string };
 type Thread = { events: Entry[]; status: string };
 const chat = location.hash.startsWith("#chat/") ? location.hash.slice(6) : "";
-const human = (s: string) => s.toLowerCase().replaceAll("_", " ");
+const human = (s: string) =>
+  s.startsWith("minilm_")
+    ? "MiniLM · " + s.slice(7).replaceAll("-", " ")
+    : s.toLowerCase().replaceAll("_", " ");
 const time = (s: string) =>
   new Date(s).toLocaleTimeString("en-IN", {
     hour: "2-digit",
@@ -273,7 +276,7 @@ function Desk() {
         {error && <p role="alert">{error}</p>}
         <div className="demoLink">
           <small>Exploring the pilot?</small>
-          <a href="/?demo=1">Try four sample conversations →</a>
+          <a href="/?demo=1">Try five sample conversations →</a>
           <small>No sign-in or customer data needed.</small>
         </div>
       </main>

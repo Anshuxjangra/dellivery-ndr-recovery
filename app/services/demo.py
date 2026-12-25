@@ -7,10 +7,16 @@ import httpx
 from app.db.repo import Row
 from app.domain.copy import opener, proposal, say
 from app.domain.identity import write_key
-from app.domain.state_machine import Payload, decide
+from app.domain.state_machine import Payload
 from app.integrations.tms.client import TMS
+from app.services.understanding import understand
 
 CASES = {
+    "intent": (
+        "COD_NOT_READY",
+        "en",
+        ["I prefer paying with my debit card", "Yes, please"],
+    ),
     "retry": (
         "CUSTOMER_NOT_REACHABLE",
         "hinglish",
@@ -80,7 +86,17 @@ async def walkthrough(case: str) -> list[Row]:
 
     for index, message in enumerate(messages):
         add("Customer reply", message, True)
-        d = decide(message, pending, date(2026, 12, 21), reason if index == 0 else "")
+        d, source = await understand(
+            message, pending, date(2026, 12, 21), reason if index == 0 else ""
+        )
+        if case == "intent" and index == 0:
+            if source != "minilm_payment-mode":
+                add(
+                    "No confident match · no change requested",
+                    say("redirect", language),
+                )
+                break
+            add("MiniLM identified a prepaid request · no action yet")
         if d.execute:
             key = write_key("DEMO-01", d.kind, d.data)
             ok = await transport.write("DEMO-01", d.kind, d.data, key, audit)

@@ -26,9 +26,17 @@ const cases = [
     "English",
     "The agent declines a discount request. STOP ends contact immediately.",
   ],
+  [
+    "intent",
+    "Local AI",
+    "English",
+    "The customer mentions a debit card without saying prepaid. MiniLM interprets the request. Only an explicit yes can trigger the change.",
+  ],
 ];
 export function Demo() {
-  const [selected, choose] = useState(0),
+  const [selected, choose] = useState(
+      new URLSearchParams(location.search).get("demo") === "intent" ? 4 : 0,
+    ),
     [frames, show] = useState<Frame[]>([]),
     [step, jump] = useState(0),
     [playing, play] = useState(false),

@@ -10,9 +10,24 @@
 
 [Open guided demo](https://dellivery-ndr-recovery.onrender.com/?demo=1) · [Watch the 75-second walkthrough](https://raw.githubusercontent.com/Anshuxjangra/dellivery-ndr-recovery/main/docs/walkthrough.mp4) · [Ops sign-in](https://dellivery-ndr-recovery.onrender.com/) · [Release status](https://dellivery-ndr-recovery.onrender.com/health)
 
+[Try the local AI example](https://dellivery-ndr-recovery.onrender.com/?demo=intent) to see a debit-card request become a confirmation question. The video covers the first four cases.
+
 The guided demo needs no credentials. Select **Lost response** and press **Play**. A customer moves a delivery from morning to evening. Watch the write counter when the response disappears. The other examples show Hindi address repair, a Tamil prepaid request and English opt-out. Each uses fixed sample data with an in-memory transport and the application's decision and write logic. The PIN result in the example is simulated. These cases are isolated from the live queue.
 
 A FastAPI and PostgreSQL pilot for failed COD deliveries. The React desk and customer chat are served on the same origin. [Discovery and rollout criteria](docs/discovery.md) cover the desk workflow, economics and incident response.
+
+## How the language model contributes
+
+The service runs a [multilingual MiniLM transformer](app/integrations/intent/NOTICE.md) on its CPU. It performs semantic intent matching. All customer-facing wording comes from four reviewed sets of templates. No inference API key, model download on startup or per-turn model fee is required.
+
+1. The state machine handles known patterns, explicit approvals, opt-outs, safety checks and data collection. The classifier runs only on unresolved turns with no pending proposal or draft and active automation.
+2. The feature filter rejects long messages, digits, email markers and sensitive patterns. Only IDs from a 299-word delivery vocabulary reach the encoder. No identity, instance of a shipment, prior transcript or TMS key is provided. Unknown words are dropped. Insufficient coverage skips inference.
+3. Mean-pooled embeddings are matched to 117 synthetic reference phrases by cosine similarity. A prediction must score at least 0.70, lead the next class by 0.09 and have matching subject evidence. Return proposals require 0.82 and 0.15. These scores are not probabilities.
+4. The model can suggest a question or route to the desk. It cannot set dates, invent address fields, authorize a write or override STOP. Brand policy still applies. Low confidence, missing files, runtime errors or a 750 ms inference deadline fall back to the rules. Ops can inspect the MiniLM event in the private timeline.
+
+Check `intent_model` on `/health` for `minilm` or `rules`. Set `ENABLE_INTENT_MODEL=false` and restart to disable inference. To compare the exact same turns with and without the encoder, run `.venv/bin/python -m tools.score_intent`.
+
+The [50 hand-written challenge turns](tools/challenge.tsv) emphasize paraphrases missed by rules. Locally, exact intent matches increased from 19 to 42. Eight cases remained unresolved. This small development comparison measures intent selection only. It is separate from the 300 pilot threads and does not predict hidden-test accuracy. The restricted vocabulary can miss slang or discard meaningful context. Monitor abstentions and customer corrections by language.
 
 ## Local setup
 

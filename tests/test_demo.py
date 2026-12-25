@@ -4,7 +4,7 @@ import pytest
 from app.main import app
 
 
-@pytest.mark.parametrize("case", ["retry", "address", "prepaid", "stop"])
+@pytest.mark.parametrize("case", ["retry", "address", "prepaid", "stop", "intent"])
 async def test_isolated_walkthrough(case, respx_mock):
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test", timeout=5
@@ -15,6 +15,9 @@ async def test_isolated_walkthrough(case, respx_mock):
         assert not respx_mock.calls
         assert frames[-1]["writes"] == 1
         assert not any(frame["writes"] for frame in frames if frame["customer"])
+        if case == "intent":
+            assert "MiniLM" in frames[2]["title"]
+            assert frames[2]["writes"] == 0
         if case == "stop":
             assert frames[-1]["text"] == ""
         if case == "retry":
