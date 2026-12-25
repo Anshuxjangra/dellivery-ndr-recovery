@@ -35,10 +35,11 @@ CASES = {
 class FixtureTransport(TMS):
     """Only this in-memory request handler runs, including during verification."""
 
-    def __init__(self, lose_response: bool):
+    def __init__(self, fault: str):
         super().__init__("fixture")
         self.state: Row = {"awb": "DEMO-01"}
-        self.lose_response = lose_response
+        self.fault = fault
+        self.reads = 0
         self.writes = 0
 
     async def request(
@@ -55,14 +56,28 @@ class FixtureTransport(TMS):
                     self.state["payment_mode"] = "PREPAID_PENDING"
                 case "opt-out":
                     self.state["opted_out"] = True
-            if self.lose_response:
+            if self.fault != "normal":
                 return None
+        else:
+            self.reads += 1
+            if self.fault == "blocked":
+                return httpx.Response(403)
+            if self.fault == "conflict":
+                return httpx.Response(
+                    200,
+                    json={
+                        "awb": "DEMO-01",
+                        "next_attempt": dict(
+                            self.state["next_attempt"], slot="morning"
+                        ),
+                    },
+                )
         return httpx.Response(200, json=self.state)
 
 
-async def walkthrough(case: str) -> list[Row]:
+async def walkthrough(case: str, fault: str = "saved") -> list[Row]:
     reason, language, messages = CASES[case]
-    transport = FixtureTransport(case == "retry")
+    transport = FixtureTransport(fault if case == "retry" else "normal")
     frames: list[Row] = []
 
     def add(title: str, body: str = "", customer: bool = False) -> None:
@@ -72,6 +87,7 @@ async def walkthrough(case: str) -> list[Row]:
                 "text": body,
                 "customer": customer,
                 "writes": transport.writes,
+                "reads": transport.reads,
             }
         )
 
@@ -101,7 +117,15 @@ async def walkthrough(case: str) -> list[Row]:
             key = write_key("DEMO-01", d.kind, d.data)
             ok = await transport.write("DEMO-01", d.kind, d.data, key, audit)
             if not ok:
-                raise RuntimeError("Unexpected fixture state")
+                if case != "retry" or fault not in ("blocked", "conflict"):
+                    raise RuntimeError("Unexpected fixture state")
+                add(
+                    "GET found morning instead of evening"
+                    if fault == "conflict"
+                    else "Verification denied by TMS · HTTP 403"
+                )
+                add("Desk review · no second booking", say("human", language))
+                break
             if d.kind == "opt-out":
                 add("Opted out · all further contact blocked")
             else:

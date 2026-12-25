@@ -168,3 +168,20 @@
   width: 100%;
   display: block;
 }
+.fault {
+  margin-top: 14px;
+  color: #345565;
+}
+.fault select {
+  width: 100%;
+  font-size: 12px;
+}
+.count strong {
+  font-size: 26px;
+  color: white;
+}
+.jumpEnd {
+  width: 100%;
+  margin: 0 0 12px;
+  color: var(--green);
+}

@@ -1,12 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 
-type Frame = { title: string; text: string; customer: boolean; writes: number };
+type Frame = {
+  title: string;
+  text: string;
+  customer: boolean;
+  writes: number;
+  reads: number;
+};
 const cases = [
   [
     "retry",
     "Lost response",
     "Hinglish",
-    "A customer changes the slot. The courier system saves the booking but drops the response. Watch the verification step.",
+    "A customer changes morning to evening. Change the courier response to see how the same approval can lead to a booking or a desk review.",
   ],
   [
     "address",
@@ -37,6 +43,7 @@ export function Demo({ active }: { active: boolean }) {
   const [selected, choose] = useState(
       new URLSearchParams(location.search).get("demo") === "intent" ? 4 : 0,
     ),
+    [fault, simulate] = useState("saved"),
     [frames, show] = useState<Frame[]>([]),
     [step, jump] = useState(0),
     [playing, play] = useState(false),
@@ -50,9 +57,17 @@ export function Demo({ active }: { active: boolean }) {
     jump(0);
     warn(false);
     play(false);
-    fetch("/api/demo/" + cases[selected][0], {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
-    })
+    fetch(
+      "/api/demo/" +
+        cases[selected][0] +
+        (selected === 0 ? "?fault=" + fault : ""),
+      {
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(90000),
+        ]),
+      },
+    )
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -64,7 +79,7 @@ export function Demo({ active }: { active: boolean }) {
         if (!controller.signal.aborted) warn(true);
       });
     return () => controller.abort();
-  }, [selected]);
+  }, [selected, fault]);
   useEffect(() => {
     if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
     if (!active || end) play(false);
@@ -163,6 +178,25 @@ export function Demo({ active }: { active: boolean }) {
           <small>CASE 0{selected + 1}</small>
           <h2>{cases[selected][1]}</h2>
           <p>{cases[selected][3]}</p>
+          {selected === 0 && (
+            <label className="fault">
+              Simulated courier response
+              <select
+                value={fault}
+                onChange={(e) => {
+                  play(false);
+                  jump(0);
+                  show([]);
+                  simulate(e.target.value);
+                }}
+              >
+                <option value="normal">Booking acknowledged</option>
+                <option value="saved">Response lost · slot matches</option>
+                <option value="conflict">Response lost · slot conflicts</option>
+                <option value="blocked">Response lost · read denied</option>
+              </select>
+            </label>
+          )}
           {current && (
             <>
               <progress
@@ -175,9 +209,23 @@ export function Demo({ active }: { active: boolean }) {
               </small>
               <h3>{current.title}</h3>
               <div className="count">
-                <small>Simulated write calls</small>
+                <small>Write calls</small>
                 <b>{current.writes}</b>
+                <small>Verification reads</small>
+                <strong>{current.reads}</strong>
               </div>
+              {selected === 0 && (
+                <button
+                  className="jumpEnd"
+                  disabled={end}
+                  onClick={() => {
+                    play(false);
+                    jump(frames.length - 1);
+                  }}
+                >
+                  Show outcome
+                </button>
+              )}
             </>
           )}
           <small>

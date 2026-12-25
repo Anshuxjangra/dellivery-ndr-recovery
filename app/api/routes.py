@@ -103,8 +103,9 @@ router.include_router(admin)
 @router.get("/demo/{case}")
 async def demo_case(
     case: Literal["retry", "address", "prepaid", "stop", "intent"],
+    fault: Literal["saved", "conflict", "blocked", "normal"] = "saved",
 ) -> list[Row]:
-    return await walkthrough(case)
+    return await walkthrough(case, fault)
 
 
 class PracticeInput(Input):
