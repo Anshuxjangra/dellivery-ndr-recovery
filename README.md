@@ -20,6 +20,36 @@ The guided demo needs no credentials. Select **Lost response** and press **Play*
 
 A FastAPI and PostgreSQL pilot for failed COD deliveries. The React desk and customer chat are served on the same origin. [Discovery and rollout criteria](docs/discovery.md) cover the desk workflow, economics and incident response.
 
+## Reviewer access and test logins
+
+The [sample workspace](https://dellivery-ndr-recovery.onrender.com/) opens in a private browser window without a login. Choose **Walkthrough** → **Lost response** → **Play**. Check that the simulated write counter stays at one after verification. Switch to **Queue** and try **Try a conversation** with fictional details. The public workspace cannot take over live shipments.
+
+- **Evaluation** requires the evaluator’s own sandbox key and AWB. Use the [two API calls](#evaluation-contract). No operator login is required.
+- **Customer chat** uses the private conversation link available from **Open chat** in the authenticated desk.
+- **Operator access** uses the OPS_TOKEN generated during [local setup](#local-setup). There is no shared public operator password. Locally, create an evaluation thread, sign in with your generated token, choose **Take over**, then send a customer message. It should appear in the thread without an automated response. Use a separate thread to test STOP.
+
+## Feature status
+
+| Area | Implemented | Evidence or limit |
+|---|---|---|
+| M1 Discovery | Workflow, economics, rollout and KPIs | [Two-page pilot note](docs/discovery.md) |
+| M2 Transport | Polling, pagination, shared quota, backoff and reconciliation | [Fault injection tests](tests/test_tms.py) |
+| M3 Conversations | Four language variants, confirmed actions, one reminder, escalation and opt-out | [Dialogue tests](tests/test_dialogue.py). Sleeping instances delay background work |
+| M4 Write-back | Persistent ledger, append-only events and read-only verification | [Data model and failure sequences](ARCHITECTURE.md) |
+| M5 Operations | Filtered queue, thread, timeline, takeover and Insights | Sample cases are illustrative. Live actions require a token |
+| M6 Safety | Local input filtering, encrypted message bodies, restricted logs and policy checks | [Safety checks](tests/test_policy.py). Use synthetic shipments only |
+| Extras | Brand policies, offline replay, cost calculator, native scripts and sandbox PIN lookup | The pilot has no outbound voice calls |
+
+## AI usage log
+
+| Work | Tool and contribution | Verification and limits |
+|---|---|---|
+| Design and implementation | OpenAI Codex assisted with architecture, Python and React code, migrations, tests and documentation | Static checks, PostgreSQL integration tests and browser exercises cover the pilot paths |
+| Debugging and deployment | Codex ran fault simulations, configured Neon and Render, and assisted with data transfer and verification | Compared source and destination rows, reopened an encrypted conversation and checked a synthetic duplicate confirmation |
+| Language experiments | Codex assisted with examples and evaluation code. The running app uses a local MiniLM encoder | Development data influenced the implementation. The [challenge set](tools/challenge.tsv) is a separate diagnostic, not a blind benchmark |
+
+The development assistant has no role in processing deployed chat messages. The local classifier has no tool access. [Walkthrough notes](docs/walkthrough.md) trace the implementation and its failure modes.
+
 ## How the language model contributes
 
 The service runs a [multilingual MiniLM transformer](app/integrations/intent/NOTICE.md) on its CPU. It performs semantic intent matching. All customer-facing wording comes from four reviewed sets of templates. No inference API key, model download on startup or per-turn model fee is required.
@@ -35,7 +65,7 @@ The [50 hand-written challenge turns](tools/challenge.tsv) emphasize paraphrases
 
 ## Local setup
 
-Use Python 3.12+, uv, Node 22.12+ and a dedicated PostgreSQL database. The database role needs schema creation rights for Alembic. Create a sandbox tenant through [the TMS](https://d2fx6o52qv8n2b.cloudfront.net/) using its documented tenant endpoint. Keep the key private.
+See [.env.example](.env.example) for variable names and safe placeholders. The script below creates a private file with fresh local secrets. Use Python 3.12+, uv, Node 22.12+ and a dedicated PostgreSQL database. The database role needs schema creation rights for Alembic. Create a sandbox tenant through [the TMS](https://d2fx6o52qv8n2b.cloudfront.net/) using its documented tenant endpoint. Keep the key private.
 
 ```sh
 uv sync --frozen --python 3.12
@@ -93,6 +123,7 @@ A repeated start reuses the thread. Suppressed turns return an empty messages ar
 set -a
 . ./.env
 set +a
+: "${TEST_DATABASE_URL:?Set a dedicated local test database first}"
 DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/alembic upgrade head
 TEST_DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/python -m pytest -q
 .venv/bin/python -m app.services.evaluate /path/to/sample_conversations.jsonl 900
@@ -110,6 +141,6 @@ Use only synthetic sandbox data on the public pilot. Free hosting can sleep, so 
 
 The free Render Blueprint tracks commits on main when Blueprint Auto Sync is enabled. For an existing standalone service, select On Commit under Auto-Deploy. Keep both resources on the free plan. Compare the first 12 characters from `git rev-parse HEAD` with the revision returned by `GET /health` after a successful deployment. Local runs report `local`. A healthy response alone does not establish which revision is serving traffic.
 
-In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. For uncertain writes, select **Verify only**. The server reads the shipment and compares its fields to the approved payload. A match closes the review without contacting the customer. A mismatch stays open for dispatch. This action never sends another TMS mutation. The spend field applies to the current selection and clears when filters change. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.
+In the desk, filters apply to the queue and Insights. Choose a failure reason in Insights to inspect matching shipments. For uncertain writes, select **Verify**. The server reads the shipment and compares its fields to the approved payload. A match closes the review without contacting the customer. A mismatch stays open for dispatch. This action never sends another TMS mutation. The spend field applies to the current selection. Update it when changing filters. Freight figures describe the scenario where every qualifying action prevents an RTO. Confirmed returns count toward resolution only. A later opt-out suppresses contact and preserves previously recorded business outcomes.
 
 The Render Blueprint requires a private NEON_DATABASE_URL for a direct Neon endpoint. Keep the same VAULT_SEED when migrating. See the [PostgreSQL cutover procedure](docs/database-cutover.md).
