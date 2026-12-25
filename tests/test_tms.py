@@ -94,3 +94,52 @@ async def test_conflicting_dispatch_state_blocks_retry(client, respx_mock, state
         "D", "reattempt", {"date": "2026-12-24", "slot": "morning"}, "same", AsyncMock()
     )
     assert route.call_count == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"next_attempt": "busy"},
+        {"next_attempt": [1]},
+        {"next_attempt": {}},
+        {"awb": "D"},
+        {},
+        [],
+    ],
+)
+async def test_malformed_verification_stops_replay(client, respx_mock, body):
+    url = BASE + "shipments/D"
+    post = respx_mock.post(url + "/reattempt").respond(503)
+    respx_mock.get(url).respond(json=body)
+    assert not await client.write(
+        "D",
+        "reattempt",
+        {"date": "2026-12-24", "slot": "evening"},
+        "stable",
+        AsyncMock(),
+    )
+    assert post.call_count == 1
+
+
+async def test_observed_traffic_is_bounded_and_expires(client, respx_mock, monkeypatch):
+    from app.integrations.tms import client as adapter
+    from app.integrations.tms import observations
+
+    monitor = observations.RecentTraffic()
+    monkeypatch.setattr(adapter, "traffic", monitor)
+    monkeypatch.setattr(observations, "monotonic", lambda: 1)
+    respx_mock.get(BASE + "test").mock(
+        side_effect=[
+            httpx.ConnectTimeout("offline"),
+            httpx.Response(429),
+            httpx.Response(502),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
+    assert await client.read("test") == {"ok": True}
+    assert monitor.snapshot() == {"requests": 4, "limited": 1, "failures": 2}
+    for _ in range(600):
+        monitor.record(200)
+    assert monitor.snapshot()["requests"] == 500
+    monkeypatch.setattr(observations, "monotonic", lambda: 902)
+    assert monitor.snapshot()["requests"] == 0

@@ -8,10 +8,16 @@ from app.db.repo import Row, reserve
 from app.domain.errors import Failure
 from app.privacy.vault import digest, log
 
+from .observations import traffic
+
 BASE = "https://d2fx6o52qv8n2b.cloudfront.net/v1/"
 
 
 def matches(s: Row, a: str, d: Row) -> bool:
+    if a in ("address", "reattempt"):
+        field = "address" if a == "address" else "next_attempt"
+        if not isinstance(s.get(field), dict):
+            return False
     match a:
         case "reattempt":
             return all(
@@ -25,6 +31,23 @@ def matches(s: Row, a: str, d: Row) -> bool:
             return s.get("opted_out") is True
         case "rto":
             return s.get("status") == "RTO_CONFIRMED"
+    return False
+
+
+def retryable_state(shipment: Row, action: str) -> bool:
+    match action:
+        case "payment-mode":
+            return shipment.get("payment_mode") == "COD"
+        case "opt-out":
+            return shipment.get("opted_out") is False
+        case "address":
+            return isinstance(shipment.get("address"), dict) and bool(
+                shipment["address"]
+            )
+        case "reattempt":
+            return "next_attempt" in shipment and shipment["next_attempt"] is None
+        case "rto":
+            return isinstance(shipment.get("status"), str) and bool(shipment["status"])
     return False
 
 
@@ -53,10 +76,16 @@ class TMS:
         ) as h:
             try:
                 if d is None:
-                    return await h.get(path)
-                return await h.post(path, json=d, headers={"Idempotency-Key": idem})
+                    response = await h.get(path)
+                else:
+                    response = await h.post(
+                        path, json=d, headers={"Idempotency-Key": idem}
+                    )
             except httpx.TransportError:
+                traffic.record(0)
                 return None
+            traffic.record(response.status_code)
+            return response
 
     async def read(self, path: str) -> Row:
         for i in range(4):
@@ -64,10 +93,12 @@ class TMS:
             if r is not None:
                 if r.is_success:
                     try:
-                        return dict(r.json())
+                        body = r.json()
+                        if isinstance(body, dict):
+                            return body
                     except (TypeError, ValueError):
                         pass
-                elif r.status_code < 500 and r.status_code != 429:
+                elif r.status_code < 500 and r.status_code not in (408, 429):
                     raise Failure(r.status_code)
             log.info("retry")
             if i < 3:
@@ -81,7 +112,15 @@ class TMS:
                 f"ndr?page={page}&per_page=50&"
                 + ("awb=" + awb if awb else "status=open")
             )
+            if not isinstance(result.get("data"), list) or "next_page" not in result:
+                raise Failure()
             for row in result["data"]:
+                if (
+                    not isinstance(row, dict)
+                    or not isinstance(row.get("awb"), str)
+                    or not row["awb"]
+                ):
+                    raise Failure()
                 if not awb or row["awb"] == awb:
                     yield row
             n = result["next_page"]
@@ -114,6 +153,9 @@ class TMS:
                     await audit("tms_reconciled")
                     return True
                 await audit("tms_verification_mismatch")
+                # Missing or malformed state cannot prove the mutation is safe to retry.
+                if not retryable_state(s, a):
+                    return False
                 # A dispatcher may already have chosen a different slot or return.
                 if s.get("opted_out") or (
                     a != "opt-out"
