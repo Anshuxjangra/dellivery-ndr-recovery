@@ -167,6 +167,24 @@ async def test_end_to_end(respx_mock, monkeypatch):
             "remaining": 0,
         }
         assert reads.call_count == 2
+        # A semantic intent can only create a proposal. The timeline is private.
+        semantic, url = await start()
+        pay = respx_mock.post(url + "/payment-mode").respond(
+            json={"payment_mode": "PREPAID_PENDING"}
+        )
+        assert (
+            "prepaid"
+            in (await send(semantic, "I prefer paying with my debit card"))[0][
+                "text"
+            ].lower()
+        )
+        assert not pay.called
+        detail = await h.get("/api/ops/threads/" + semantic, headers=auth)
+        assert "minilm_payment-mode" in detail.text
+        assert "minilm" not in (await h.get("/api/chat/" + semantic)).text
+        assert await send(semantic, "yes")
+        assert not await send(semantic, "yes")
+        assert pay.call_count == 1
         # Only the first 24 callers should reserve the current window.
         tenant = secrets.token_hex()
         await asyncio.gather(*(reserve(tenant) for _ in range(24)))

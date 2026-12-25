@@ -14,14 +14,14 @@ def lang(t: str, prev: str) -> str:
     if re.search("[ऀ-ॿ]", t):
         return "hi"
     if re.search(
-        r"\b(hai|karo|kar|kya|kal|aaj|parso[n]?|haan|bhejo|bhej|nahi|nhi|tha|tum|mujhe|bhai|chahiye|sahi|batao|mera|aap|lunga|kaun|aana|theek|paas)\b",
+        r"\b(hai|karo|kar|kya|paise|baat|dobara|dubara|phir|ghar|galat|aao|fir|bhejna|kal|aaj|parso[n]?|haan|bhejo|bhej|nahi|nhi|tha|tum|mujhe|bhai|chahiye|sahi|batao|mera|aap|lunga|kaun|aana|theek|paas)\b",
         t,
     ):
         return "hinglish"
     return (
         "en"
         if re.search(
-            r"\b(yes|please|no|tomorrow|tmrw|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|my|the|you|want|send|can|is|i|today|correct)\b",
+            r"\b(yes|please|no|pay|payment|card|house|location|talk|support|visit|tomorrow|tmrw|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|my|the|you|want|send|can|is|i|today|correct)\b",
             t,
         )
         else prev

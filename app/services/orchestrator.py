@@ -13,12 +13,13 @@ from app.domain.address import missing
 from app.domain.copy import opener, proposal, say
 from app.domain.errors import Failure
 from app.domain.identity import write_key
-from app.domain.state_machine import Decision, decide, lang
+from app.domain.state_machine import Decision, lang
 from app.integrations.tms.client import TMS
 from app.privacy.tokenizer import mask
 from app.privacy.vault import reveal, seal
 
 from .config import policy
+from .understanding import understand
 
 locks = create_async_engine(
     os.environ["DATABASE_URL"],
@@ -136,20 +137,19 @@ async def turn(id: str, raw: str) -> list[str]:
                 return []
             p = reveal(r["pending"]) if r["pending"] else {}
             private = mask(raw)
-            d = decide(
+            automation = r["status"] in ("waiting", "confirming", "active")
+            d, model_event = await understand(
                 private.restore(),
                 p,
                 datetime.now(ZoneInfo("Asia/Kolkata")).date(),
                 r["reason"] if r["status"] == "waiting" else "",
+                use_model=automation,
             )
             await event(c, id, "inbound_received", raw)
             await event(c, id, "pii_masked", private.display)
-            if d.kind != "opt-out" and r["status"] in (
-                "human",
-                "closed",
-                "resolved",
-                "writing",
-            ):
+            if model_event:
+                await event(c, id, model_event)
+            if d.kind != "opt-out" and not automation:
                 return []
             key, city = reveal(r["secret"])
             t = TMS(key)

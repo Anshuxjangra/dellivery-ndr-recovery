@@ -13,6 +13,7 @@ from app.db.repo import engine
 from app.domain.errors import Failure
 from app.privacy.vault import log
 from app.services.orchestrator import locks
+from app.services.understanding import encoder
 from app.services.worker import loop, poll, sweep
 
 
@@ -20,6 +21,7 @@ from app.services.worker import loop, poll, sweep
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if len(os.environ["OPS_TOKEN"]) < 20:
         raise RuntimeError("Set a strong OPS_TOKEN")
+    await asyncio.to_thread(encoder)
     tasks = [asyncio.create_task(loop(sweep, 30))]
     if os.getenv("TMS_KEY"):
         tasks.append(asyncio.create_task(loop(poll, 300)))
@@ -70,7 +72,11 @@ async def invalid(req: Request, e: RequestValidationError) -> Response:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "revision": os.getenv("RENDER_GIT_COMMIT", "local")[:12]}
+    return {
+        "status": "ok",
+        "revision": os.getenv("RENDER_GIT_COMMIT", "local")[:12],
+        "intent_model": "minilm" if encoder() is not None else "rules",
+    }
 
 
 app.include_router(router)
