@@ -1,0 +1,117 @@
+slot	en	could you come back another day
+slot	en	i missed the courier can you try again
+slot	en	please attempt delivery later
+slot	en	change my delivery time
+slot	en	i was away from home
+slot	en	bring my parcel on a different day
+slot	en	can we move the drop off to a later date
+slot	en	please arrange another visit
+slot	en	make a second attempt
+slot	en	can you come after work
+slot	hinglish	bhai phir se aana
+slot	hinglish	main bahar tha fir se bhejna
+slot	hinglish	ghar pe koi nahi tha
+slot	hinglish	dubara le aao
+slot	hinglish	delivery ka time badal do
+slot	hinglish	baad mein aa jana
+slot	hi	एक बार और आइए
+slot	hi	मैं घर पर नहीं था
+slot	hi	डिलीवरी का समय बदलना है
+slot	hi	किसी और दिन लेकर आएं
+slot	hi	बाद में आना
+slot	ta	இன்னொரு நாள் கொண்டு வாருங்கள்
+slot	ta	நான் வீட்டில் இல்லை
+slot	ta	வேறு நேரத்தில் வர முடியுமா
+slot	ta	மறுபடி வரவும்
+slot	ta	பிறகு வாருங்கள்
+address	en	i moved to a new place
+address	en	you went to the wrong house
+address	en	my building number is missing
+address	en	the location is incorrect
+address	en	i need to change my delivery location
+address	en	wrong street on the label
+address	en	please correct the door number
+address	hinglish	ghar ka number galat hai
+address	hinglish	location change karni hai
+address	hinglish	makan ka no badal do
+address	hinglish	ghar shift ho gaya
+address	hi	मकान का नंबर गलत है
+address	hi	मैंने घर बदल लिया है
+address	hi	गलत जगह पर गए थे
+address	hi	गली बदलनी है
+address	ta	வீட்டு எண் தவறு
+address	ta	நான் வீடு மாறிவிட்டேன்
+address	ta	தவறான இடத்திற்கு சென்றீர்கள்
+address	ta	வீட்டு எண்ணை மாற்ற வேண்டும்
+payment-mode	en	can i use my debit card
+payment-mode	en	i would like to pay digitally
+payment-mode	en	send me a link to pay
+payment-mode	en	can i transfer the money now
+payment-mode	en	i prefer cashless payment
+payment-mode	en	i want to pay in advance
+payment-mode	en	may i pay using my phone
+payment-mode	en	card payment please
+payment-mode	hinglish	card se paise de sakta hu
+payment-mode	hinglish	payment ka link bhej do
+payment-mode	hinglish	abhi paise transfer karna hai
+payment-mode	hinglish	phone se paise dena hai
+payment-mode	hi	मोबाइल से पैसे देना है
+payment-mode	hi	भुगतान का लिंक भेजिए
+payment-mode	hi	क्या कार्ड से पैसे दे सकता हूँ
+payment-mode	hi	अभी पैसे भेजना है
+payment-mode	ta	கார்டு மூலம் பணம் செலுத்தலாமா
+payment-mode	ta	பணம் செலுத்த இணைப்பு அனுப்பவும்
+payment-mode	ta	இப்போதே பணம் அனுப்ப விரும்புகிறேன்
+payment-mode	ta	மொபைல் மூலம் பணம் செலுத்த வேண்டும்
+human	en	let me speak to a real person
+human	en	i need customer support
+human	en	connect me to your supervisor
+human	en	please get someone to call me
+human	en	can i talk to a person
+human	en	transfer this to your support team
+human	hinglish	kisi se baat karwa do
+human	hinglish	customer care se baat karni hai
+human	hinglish	mujhe kisi aadmi se baat karni hai
+human	hi	किसी से बात करवाइए
+human	hi	मुझे अधिकारी से बात करनी है
+human	hi	ग्राहक सेवा से जोड़िए
+human	ta	ஒருவரிடம் பேச வேண்டும்
+human	ta	வாடிக்கையாளர் சேவையை அழைக்கவும்
+human	ta	மேலாளரிடம் பேச முடியுமா
+rto	en	please take this package back
+rto	en	i no longer need the parcel
+rto	en	this parcel belongs to someone else
+rto	en	please cancel the shipment
+rto	en	nobody here placed this order
+rto	hinglish	ye mera parcel nahi hai
+rto	hinglish	ye saman wapis le jao
+rto	hinglish	ab iski zarurat nahi hai
+rto	hi	यह मेरा सामान नहीं है
+rto	hi	इसे ले जाइए
+rto	hi	इसकी जरूरत नहीं है
+rto	ta	இது என்னுடைய பொருள் இல்லை
+rto	ta	பார்சலை எடுத்துச் செல்லுங்கள்
+rto	ta	இது வேறு ஒருவருடையது
+other	en	where is my order
+other	en	who is the courier
+other	en	what is the price
+other	en	i already paid for this
+other	en	i want to pay cash
+other	en	i need my parcel
+other	en	i received my package
+other	en	i am at home
+other	en	tell me a joke
+other	en	thank you for your help
+other	en	my phone number is wrong
+other	en	my brother placed the order
+other	en	who are you
+other	en	call me when you arrive
+other	hinglish	cash mein dena hai
+other	hinglish	mera order kahan hai
+other	hinglish	mujhe parcel lena hai
+other	hi	मैंने पैसे दे दिए हैं
+other	hi	मेरा ऑर्डर कहाँ है
+other	hi	मैं घर पर हूँ
+other	ta	நான் பணம் செலுத்திவிட்டேன்
+other	ta	என் பொருள் எங்கே
+other	ta	நான் வீட்டில் இருக்கிறேன்
