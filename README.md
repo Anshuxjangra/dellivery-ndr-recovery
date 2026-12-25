@@ -61,7 +61,7 @@ The service runs a [multilingual MiniLM transformer](app/integrations/intent/NOT
 
 Check `intent_model` on `/health` for `minilm` or `rules`. Set `ENABLE_INTENT_MODEL=false` and restart to disable inference. To compare the exact same turns with and without the encoder, run `.venv/bin/python -m tools.score_intent`.
 
-The [50 hand-written challenge turns](tools/challenge.tsv) emphasize paraphrases missed by rules. Locally, exact intent matches increased from 19 to 42. Eight cases remained unresolved. This small development comparison measures intent selection only. It is separate from the 300 pilot threads and does not predict hidden-test accuracy. The restricted vocabulary can miss slang or discard meaningful context. Monitor abstentions and customer corrections by language.
+The [50 hand-written challenge turns](tools/challenge.tsv) emphasize paraphrases missed by rules. Earlier runs matched 19/50 with rules and 42/50 with the hybrid agent. After reviewing misses and revising the rules, local matches reached 29/50 and 50/50 respectively. These examples now serve as regression checks. This small development comparison measures intent selection only. It is separate from the 300 pilot threads and does not predict hidden-test accuracy. The restricted vocabulary can miss slang or discard meaningful context. Monitor abstentions and customer corrections by language.
 
 ## Local setup
 
@@ -129,7 +129,7 @@ TEST_DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/python -m pytest -q
 .venv/bin/python -m app.services.evaluate /path/to/sample_conversations.jsonl 900
 ```
 
-The last argument is illustrative total INR spend. On the supplied v1.1 set, local replay matched 300/300 outcomes with 183 provisional recovery actions. Replay uses a Monday fixture to test relative days without a Sunday collision. It checks extracted address, PIN rejection, date and slot fields. Empty threads score as no reply. Separate tests cover reminders, forbidden dates, authorization, concurrent approvals, crash recovery, 429/500 and lost responses. The pilot set was used during development. This score does not estimate unseen accuracy or confirmed deliveries.
+The 900 is illustrative total INR spend. The JSON report breaks results down by language and expected outcome. Add `--strict` for a nonzero exit on any mismatch. The incorrect execution count flags decisions to act that disagree with the expected outcome or checked fields. Offline replay sends no courier requests. On the supplied v1.1 set, local replay matched 300/300 outcomes with 183 provisional recovery actions. Replay uses a Monday fixture to test relative days without a Sunday collision. It checks extracted address, PIN rejection, date and slot fields. Empty threads score as no reply. Separate tests cover reminders, forbidden dates, authorization, concurrent approvals, crash recovery, 429/500 and lost responses. The pilot set was used during development. This score does not estimate unseen accuracy or confirmed deliveries.
 
 The desk counts opened threads as contacted, acknowledged business actions including RTO as resolved, and acknowledged address, prepaid or re-attempt actions over all threads as provisional rescued percentage. Average resolution time is in seconds in the API. Payment requests can still be pending. Actual cost per rescue and RTO reduction require final delivery scans and observed costs.
 
