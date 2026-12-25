@@ -1,8 +1,9 @@
 import os
+import ssl
 
 import pytest
 
-from app.db.connection import database_url
+from app.db.connection import connect_options, database_url
 from deploy.start import configure
 
 
@@ -10,6 +11,9 @@ def test_direct_url_preserves_credentials_and_requires_verified_tls():
     url = database_url(
         "postgresql://user:a%40b@ep-demo.aws.neon.tech/ndr?sslmode=require"
     )
+    context = connect_options(url, 15)["ssl"]
+    assert isinstance(context, ssl.SSLContext)
+    assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
     assert url.password == "a@b"
     assert url.drivername == "postgresql+asyncpg"
     assert url.query == {"ssl": "verify-full"}

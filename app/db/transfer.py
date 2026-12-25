@@ -6,7 +6,7 @@ import os
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
-from app.db.connection import database_url
+from app.db.connection import connect_options, database_url
 
 TABLES = {
     "threads": "id",
@@ -79,7 +79,7 @@ async def main() -> None:
         create_async_engine(
             url,
             hide_parameters=True,
-            connect_args={"timeout": 15, "command_timeout": 90},
+            connect_args=connect_options(url, 90),
         )
         for url in (source, target)
     ]

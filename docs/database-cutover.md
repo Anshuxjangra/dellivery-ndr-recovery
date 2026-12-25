@@ -30,3 +30,9 @@ The transfer requires schema 001, checks for empty target tables, preserves idem
 Only after verification, set NEON_DATABASE_URL on the existing Render service and redeploy. Confirm the running revision, authenticate to the desk, compare counts and open an existing encrypted thread. Test a fresh sandbox shipment through both evaluation endpoints and verify a repeated confirmation causes one action. The health endpoint alone cannot verify the database. Remove temporary network allowances.
 
 Before the old database expires, retire the Blueprint's original database dependency in a separate reviewed sync. Keep the new secret on the service. Do not delete the source during verification. If a rollback is necessary before any destination writes, remove the override and restore the original service. If the destination has accepted writes, including worker events, freeze both sides and reconcile the ledgers and TMS first. Never run two active databases for the same shipments.
+
+## Local Neon CLI setup
+
+The root npm dependencies support `neon.ts`. The React build continues to run in `web/`. Neon CLI stores its link in the ignored .neon file. Its environment pull can replace DATABASE_URL with a pooled endpoint. Back up local settings privately before a pull. Keep the local development DATABASE_URL separate from Neon and never point TEST_DATABASE_URL at either production database.
+
+For the Python client use the direct endpoint with sslmode=verify-full. The app uses the system CA store and verifies the hostname. The generated pooled and unpooled URLs may require channel binding, which asyncpg cannot enforce. Keep those URLs intact for clients that support it. Do not run the local polling worker against production with a development key.
