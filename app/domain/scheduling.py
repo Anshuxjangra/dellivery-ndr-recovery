@@ -4,9 +4,9 @@ import re
 from datetime import date, timedelta
 
 SLOTS = {
-    "morning": r"\b(?:morning|subah|subha|savera)\b|सुबह|सवेरे|காலை",
+    "morning": r"\b(?:morning|mrng|mornin|subah|subha|subeh|savera)\b|सुबह|सवेरे|காலை",
     "afternoon": r"\b(?:afternoon|noon|dopahar|dopहर|dophar|dopehar)\b|दोपहर|மதியம்",
-    "evening": r"\b(?:evening|shaam|sham)\b|शाम|மாலை",
+    "evening": r"\b(?:evening|evng|shaam|sham)\b|शाम|மாலை",
 }
 WEEKDAYS = (
     r"\bmonday\b|सोमवार|திங்கள்",
@@ -19,10 +19,28 @@ WEEKDAYS = (
 )
 RELATIVE = {
     2: r"\b(?:day after tomorrow|parso[n]?)\b|परसों?|நாளை\s*மறுநாள்|மறுநாள்",
-    1: r"\b(?:tomorrow|tmrw|tmr|kal)\b|कल|நாளை",
+    1: r"\b(?:tomorrow|tommorow|tomorow|tmrw|tmr|kal)\b|कल|நாளை",
     0: r"\b(?:today|aaj)\b|आज|இன்று",
 }
 ISO = r"\b\d{4}-\d\d-\d\d\b"
+CALENDAR = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:,?\s+(\d{4})\b)?"
+)
+MONTHS = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "may",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "oct",
+    "nov",
+    "dec",
+]
+CLOCK = re.compile(r"\b\d{1,2}(?::\d\d\b|\s*(?:a\.?m|p\.?m|baje|बजे|மணி)(?!\w))")
 NEGATIVE = r"\b(?:not|never|cannot|can.t|don.t|nahi|nhi|mat)\b|नहीं|मत भेज|வேண்டாம்|முடியாது"
 
 
@@ -44,13 +62,30 @@ def window(t: str, p: dict[str, str], today: date) -> tuple[str, dict[str, str]]
             p.pop("slot", None)
         if any(
             re.search(pattern, clauses[0])
-            for pattern in (*RELATIVE.values(), *WEEKDAYS, ISO)
+            for pattern in (*RELATIVE.values(), *WEEKDAYS, ISO, CALENDAR.pattern)
         ):
             p.pop("date", None)
         t = clauses[1]
     slots = {k for k, pat in SLOTS.items() if re.search(pat, t)}
     dates = set(re.findall(ISO, t))
     rest = t
+    for match in CALENDAR.finditer(t):
+        day, month, year = match.groups()
+        number = MONTHS.index(month[:3]) + 1
+        # Only infer the next year when the three-day window crosses December.
+        inferred = today.year + int(today.month == 12 and number == 1)
+        try:
+            dates.add(
+                date(int(year) if year else inferred, number, int(day)).isoformat()
+            )
+        except ValueError:
+            return "invalid", {}
+    # Never reuse an old date for ambiguous numeric dates, or an old time for
+    # a clock time that the carrier's three named windows cannot guarantee.
+    if (slots or p.get("date")) and re.search(
+        r"\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b", re.sub(ISO, "", t)
+    ):
+        return "slot", {}
     # Consume longer day phrases before matching the embedded "tomorrow".
     for offset, pattern in RELATIVE.items():
         rest, count = re.subn(pattern, " ", rest)
@@ -61,6 +96,12 @@ def window(t: str, p: dict[str, str], today: date) -> tuple[str, dict[str, str]]
             dates.add(
                 (today + timedelta(days=(index - today.weekday()) % 7)).isoformat()
             )
+    if CLOCK.search(t) and not slots:
+        if not dates and p.get("date"):
+            dates.add(p["date"])
+        p = {k: v for k, v in p.items() if k != "slot"}
+        if not dates:
+            return "slot", {}
     if not (slots or dates):
         return None
     # A past absence explains the missed attempt, not a refusal of a future slot.

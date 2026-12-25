@@ -87,3 +87,51 @@ def test_disambiguate_then_reconfirm(text, keep, correction):
     assert decide("yes", dict(action=revised.kind, **revised.data), TODAY).execute
     for language in LANG:
         assert say("ask_day", language) and say("ask_time", language)
+
+
+@pytest.mark.parametrize(
+    ("text", "day", "slot"),
+    [
+        ("24th December mrng", "2026-12-24", "morning"),
+        ("25 Dec 2026 shaam", "2026-12-25", "evening"),
+        ("tomorow மாலை", "2026-12-24", "evening"),
+        ("kal afternoon please", "2026-12-24", "afternoon"),
+        ("நாளை evening", "2026-12-24", "evening"),
+        ("कल evng", "2026-12-24", "evening"),
+    ],
+)
+def test_mixed_script_and_calendar_dates(text, day, slot):
+    result = decide(text, {}, TODAY)
+    assert result.kind == "reattempt" and result.data == {"date": day, "slot": slot}
+    assert not result.execute
+
+
+def test_calendar_year_boundary():
+    result = decide("1 Jan morning", {}, date(2026, 12, 31))
+    assert result.data == {"date": "2027-01-01", "slot": "morning"}
+    assert decide("31 Feb morning", PENDING, TODAY).kind == "invalid"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tomorrow 6pm",
+        "kal 5 baje",
+        "कल 6 बजे",
+        "நாளை 5 மணி",
+        "17:30 instead",
+        "12/11 evening",
+    ],
+)
+def test_specific_or_ambiguous_time_cannot_reuse_old_booking(text):
+    result = decide(text, PENDING, TODAY)
+    assert result.kind == "slot" and not result.execute
+    assert not decide("yes", result.data, TODAY).execute
+
+
+def test_clock_correction_retains_only_the_requested_new_day():
+    d = decide("day after tomorrow 6pm", PENDING, TODAY)
+    assert d.kind == "slot" and d.data == {"date": "2026-12-25"}
+    proposal = decide("evening", d.data, TODAY)
+    assert proposal.data == {"date": "2026-12-25", "slot": "evening"}
+    assert not proposal.execute
